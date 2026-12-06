@@ -134,9 +134,18 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           ./mvnw --batch-mode verify sonar:sonar \
             -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
             -Dsonar.organization="$SONAR_ORGANIZATION" \
             -Dsonar.token="$SONAR_TOKEN" \
             -Dsonar.qualitygate.wait=true
+          response="$(curl --fail --silent --show-error --retry 3 \
+            "https://sonarcloud.io/api/measures/component?component=${SONAR_PROJECT_KEY}&metricKeys=new_coverage&pullRequest=${PR_NUMBER}")"
+          coverage="$(jq -er '.component.measures[] | select(.metric == "new_coverage") | .periods[0].value' <<< "$response")"
+          awk -v coverage="$coverage" 'BEGIN { if (coverage + 0 < 85) exit 1 }' || {
+            echo "Sonar new-code coverage ${coverage}% is below the required 85%." >&2
+            exit 1
+          }
+          echo "Sonar new-code coverage: ${coverage}% (minimum: 85%)."
