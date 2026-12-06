@@ -13,6 +13,7 @@ representam eventos reais.
 | `work-order-opened` | OS | Billing |
 | `estimate-created` | Billing | OS |
 | `estimate-creation-failed` | Billing | OS |
+| `estimate-expired` | Billing | Execution |
 
 O envelope segue a spec #106; `traceparent` é atributo da mensagem, não campo JSON. SNS/SQS FIFO
 agrupa por `workOrderId` e deduplica por `eventId`; a inbox persistida continua necessária. A abertura
@@ -46,3 +47,5 @@ the signed token.
 those identifiers; its FIFO message group is `partId`. This is the documented catalog exception
 for the envelope's `workOrderId` convention. `traceparent` remains a separate SNS/SQS message
 attribute.
+
+The periodic Billing expiration worker selects due `WAITING_APPROVAL` estimates, changes each to `EXPIRED`, and writes one `estimate.expired` event in the same transaction. Its `causationId` is the `estimate.sent-to-customer` event ID. Execution consumes that event to release reserved parts and publishes `parts.released` with reason `ESTIMATE_EXPIRED`; the OS cancels only after that confirmation.
