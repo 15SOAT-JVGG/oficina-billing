@@ -49,8 +49,8 @@ public class EstimateCreationService {
                         if (!resolution.failureCode().isEmpty()) {
                             return recordFailure(command, resolution.failureCode(), resolution.failureMessage());
                         }
-                        Estimate estimate = Estimate.create(UUID.randomUUID(), command.workOrderId(),
-                                command.eventId(), command.sagaId(), command.correlationId(), resolution.items(),
+                        Estimate estimate = Estimate.create(UUID.randomUUID(), command.workOrderId(), command.customerId(),
+                                command.customerEmail(), command.eventId(), command.sagaId(), command.correlationId(), resolution.items(),
                                 OffsetDateTime.now(ZoneOffset.UTC));
                         return estimates.save(estimate)
                                 .chain(() -> outbox.recordCreated(estimate, command.traceparent()))

@@ -25,8 +25,8 @@ class EstimatePersistenceMapperTest {
         UUID serviceId = UUID.randomUUID();
         UUID partId = UUID.randomUUID();
         OffsetDateTime createdAt = OffsetDateTime.now();
-        Estimate estimate = Estimate.create(estimateId, workOrderId, UUID.randomUUID(), UUID.randomUUID(),
-                UUID.randomUUID(), List.of(
+        Estimate estimate = Estimate.create(estimateId, workOrderId, UUID.randomUUID(), "customer@example.com",
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), List.of(
                         new EstimateItem(serviceId, EstimateItemType.SERVICE, "Revisão", 1,
                                 new BigDecimal("100.00")),
                         new EstimateItem(partId, EstimateItemType.PART, "Filtro", 2,

@@ -42,16 +42,18 @@ class EstimateReservationServiceTest {
     void deduplicates() {
         when(inbox.claim(eventId, workOrderId, "parts.reserved")).thenReturn(Uni.createFrom().item(false));
         service.process(command("parts.reserved")).await().indefinitely();
-        verify(estimates, never()).markWaitingApproval(any(), any());
+        verify(estimates, never()).queueDecisionNotification(any(), any(), any(), any(), any(), any(), any(), any());
         verify(outbox, never()).recordCancelled(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test @DisplayName("atualiza o estimate após reserva")
-    void marksWaitingApproval() {
+    void queuesDurableDecisionNotification() {
         when(inbox.claim(eventId, workOrderId, "parts.reserved")).thenReturn(Uni.createFrom().item(true));
-        when(estimates.markWaitingApproval(estimateId, workOrderId)).thenReturn(Uni.createFrom().item(1));
+        when(estimates.queueDecisionNotification(eq(estimateId), eq(workOrderId), eq(eventId), any(), any(), any(),
+                any(), eq("tp"))).thenReturn(Uni.createFrom().item(1));
         service.process(command("parts.reserved")).await().indefinitely();
-        verify(estimates).markWaitingApproval(estimateId, workOrderId);
+        verify(estimates).queueDecisionNotification(eq(estimateId), eq(workOrderId), eq(eventId), any(), any(), any(),
+                any(), eq("tp"));
         verify(outbox, never()).recordCancelled(any(), any(), any(), any(), any(), any(), any(), any());
     }
 

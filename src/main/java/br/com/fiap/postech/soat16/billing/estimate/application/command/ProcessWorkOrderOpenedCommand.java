@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 public record ProcessWorkOrderOpenedCommand(UUID eventId, UUID sagaId, UUID correlationId, UUID workOrderId,
-        OffsetDateTime occurredAt, List<ServiceReferenceCommand> services,
+        UUID customerId, String customerEmail, OffsetDateTime occurredAt, List<ServiceReferenceCommand> services,
         List<PartReferenceCommand> parts, String traceparent) {
 
     public ProcessWorkOrderOpenedCommand {
@@ -14,6 +14,10 @@ public record ProcessWorkOrderOpenedCommand(UUID eventId, UUID sagaId, UUID corr
         Objects.requireNonNull(sagaId);
         Objects.requireNonNull(correlationId);
         Objects.requireNonNull(workOrderId);
+        Objects.requireNonNull(customerId);
+        if (customerEmail == null || customerEmail.isBlank()) {
+            throw new IllegalArgumentException("Customer email is required");
+        }
         Objects.requireNonNull(occurredAt);
         services = List.copyOf(services);
         parts = List.copyOf(parts);

@@ -51,6 +51,7 @@ public class WorkOrderOpenedDecoder {
             JsonNode data = root.path("data");
             return new ProcessWorkOrderOpenedCommand(uuid(root, "eventId"), uuid(root, "sagaId"),
                     uuid(root, "correlationId"), uuid(root, "workOrderId"),
+                    uuid(data, "customerId"), data.path("customerEmail").asText(),
                     OffsetDateTime.parse(root.path("occurredAt").asText()), decodeServices(data.path("services")),
                     decodeParts(data.path("parts")), traceparent);
         } catch (IOException exception) {

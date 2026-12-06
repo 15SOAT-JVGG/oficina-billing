@@ -1,5 +1,19 @@
 # Segurança: JWT RS256 e RBAC
 
+## Links de decisão de orçamento (#111)
+
+Os links de decisão usam um segredo HMAC-SHA256 exclusivo de Billing, configurado em
+`ESTIMATE_DECISION_TOKEN_SECRET` como Base64 com pelo menos 32 bytes. O segredo deve vir de Secret
+do ambiente e nunca da chave privada JWT de identidade. O token contém somente versão, UUID aleatório
+persistido e ação; a assinatura é comparada em tempo constante. Banco, inbox/outbox e logs não guardam
+o token nem a assinatura. O e-mail é gerado a partir dos UUIDs persistidos pelo worker durável; o
+evento `estimate.sent-to-customer` leva apenas `estimateId` e `decisionExpiresAt`.
+
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SSL` e `SMTP_FROM` configuram a
+entrega. `ESTIMATE_DECISION_BASE_URL` define a origem pública do endpoint de decisão. Credenciais
+reais devem ser fornecidas pelo gerenciador de Secrets do ambiente. Testes usam segredo efêmero e
+mailer de teste.
+
 O Billing **não autentica ninguém**. Ele valida tokens emitidos por outros (o OS Service para
 ADMIN/MECHANIC; a Lambda para o cliente) usando a chave pública RS256 do par do OS e o mesmo issuer
 (spec #106, histórias 52 e "Segurança"). Isso simplifica o monólito: não há login, hash de senha,
