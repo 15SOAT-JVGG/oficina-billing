@@ -1,5 +1,6 @@
 package br.com.fiap.postech.soat16.billing.estimate.adapter.out.persistence;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -20,13 +21,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class EstimateDecisionRepository implements EstimateDecisionPersistencePort {
     private final ObjectMapper mapper;
+    private final Clock clock;
 
     @Override
     @WithTransaction
     public Uni<Integer> decideByToken(UUID tokenId, String action) {
         return Panache.getSession().flatMap(session -> session.createNativeQuery("""
                 SELECT e.estimate_id, e.work_order_id, e.saga_id, e.correlation_id, e.sent_event_id,
-                       t.action, t.expires_at, t.consumed_at, e.status
+                       t.action, t.expires_at, t.consumed_at, e.status, e.decision_expires_at
                 FROM oficina_billing.estimate_decision_token t
                 JOIN oficina_billing.estimate e ON e.estimate_id=t.estimate_id
                 WHERE t.token_id=:token FOR UPDATE OF t, e
@@ -35,7 +37,7 @@ public class EstimateDecisionRepository implements EstimateDecisionPersistencePo
                 return Uni.createFrom().item(400);
             }
             Object[] row = rows.getFirst();
-            if (row[7] != null || ((OffsetDateTime) row[6]).isBefore(OffsetDateTime.now(ZoneOffset.UTC))) {
+            if (row[7] != null || expired(row[6]) || expired(row[9])) {
                 return Uni.createFrom().item(410);
             }
             if (!"WAITING_APPROVAL".equals(row[8])) {
@@ -50,7 +52,8 @@ public class EstimateDecisionRepository implements EstimateDecisionPersistencePo
     public Uni<Integer> decide(UUID workOrderId, UUID estimateId, String action, UUID customerId) {
         String normalized = action.toUpperCase(java.util.Locale.ROOT);
         return Panache.getSession().flatMap(session -> session.createNativeQuery("""
-                SELECT estimate_id, work_order_id, saga_id, correlation_id, sent_event_id
+                SELECT estimate_id, work_order_id, saga_id, correlation_id, sent_event_id,
+                       decision_expires_at, status
                 FROM oficina_billing.estimate WHERE estimate_id=:estimate AND work_order_id=:work
                   AND (CAST(:customer AS uuid) IS NULL OR customer_id=CAST(:customer AS uuid)) FOR UPDATE
                 """, Object[].class).setParameter("estimate", estimateId).setParameter("work", workOrderId)
@@ -58,8 +61,19 @@ public class EstimateDecisionRepository implements EstimateDecisionPersistencePo
                     if (rows.isEmpty()) {
                         return Uni.createFrom().item(404);
                     }
-                    return saveDecision(session, rows.getFirst(), normalized, null);
+                    Object[] row = rows.getFirst();
+                    if (expired(row[5])) {
+                        return Uni.createFrom().item(410);
+                    }
+                    if (!"WAITING_APPROVAL".equals(row[6])) {
+                        return Uni.createFrom().item(409);
+                    }
+                    return saveDecision(session, row, normalized, null);
                 }));
+    }
+
+    private boolean expired(Object value) {
+        return value instanceof OffsetDateTime expiresAt && !expiresAt.toInstant().isAfter(clock.instant());
     }
 
     private Uni<Integer> saveDecision(org.hibernate.reactive.mutiny.Mutiny.Session session, Object[] row,
@@ -72,7 +86,7 @@ public class EstimateDecisionRepository implements EstimateDecisionPersistencePo
         var payload = mapper.createObjectNode().put("eventId", eventId.toString()).put("type", type)
                 .put("version", 1).put("sagaId", row[2].toString()).put("correlationId", row[3].toString())
                 .put("causationId", row[4].toString()).put("workOrderId", workOrderId.toString())
-                .put("occurredAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
+                .put("occurredAt", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).toString());
         payload.putObject("data").put("estimateId", estimateId.toString()).put("reservationId", estimateId.toString());
         try {
             String json = mapper.writeValueAsString(payload);
