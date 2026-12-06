@@ -9,7 +9,7 @@ name: Workflow CI
 
 on:
   pull_request:
-    branches: [main, homolog, production]
+    branches: [main, homolog, production, codex/fase4-issue-111]
     types: [opened, synchronize, reopened]
 
 permissions:
