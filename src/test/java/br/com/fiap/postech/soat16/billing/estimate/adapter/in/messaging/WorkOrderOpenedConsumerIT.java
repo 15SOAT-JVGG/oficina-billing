@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -80,6 +81,30 @@ class WorkOrderOpenedConsumerIT {
 
     @ConfigProperty(name = "app.events.aws.sqs-queue-url")
     String billingQueueUrl;
+
+    @BeforeEach
+    void ignoreCatalogEventsFromOtherIntegrationCases() {
+        inTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                UPDATE oficina_billing.billing_event_outbox SET published_at = now()
+                WHERE published_at IS NULL
+                """).executeUpdate()));
+        drainOsQueue();
+    }
+
+    private void drainOsQueue() {
+        try (var sqs = SqsClient.builder().endpointOverride(java.net.URI.create(endpoint)).region(Region.US_EAST_1)
+                .credentialsProvider(credentials()).build()) {
+            for (int i = 0; i < 20; i++) {
+                var response = sqs.receiveMessage(ReceiveMessageRequest.builder().queueUrl(osQueueUrl)
+                        .maxNumberOfMessages(10).waitTimeSeconds(1).build());
+                if (response.messages().isEmpty()) {
+                    return;
+                }
+                response.messages().forEach(message -> sqs.deleteMessage(DeleteMessageRequest.builder()
+                        .queueUrl(osQueueUrl).receiptHandle(message.receiptHandle()).build()));
+            }
+        }
+    }
 
     @Test
     @DisplayName("cria o snapshot no Postgres e publica estimate.created via SNS/SQS FIFO")
@@ -166,6 +191,57 @@ class WorkOrderOpenedConsumerIT {
         assertFalse(await(() -> publisher.publishNext()));
     }
 
+    @Test
+    @DisplayName("reserva recusada cancela o orçamento uma vez e publica estimate.cancelled")
+    void reservationFailureCancelsEstimateAndPublishesEvent() throws Exception {
+        UUID serviceId = createService();
+        UUID workOrderId = UUID.randomUUID();
+        UUID openedId = UUID.randomUUID();
+        publishToOsTopic(openedEvent(openedId, workOrderId, serviceId, null, 0), openedId, workOrderId);
+        await(() -> consumer.pollOnce());
+        UUID estimateId = estimateId(workOrderId);
+
+        UUID failureId = UUID.randomUUID();
+        String failure = reservationFailedEvent(failureId, workOrderId, estimateId);
+        sendToBillingQueue(failure, workOrderId, failureId);
+        await(() -> consumer.pollOnce());
+        sendToBillingQueue(failure, workOrderId, UUID.randomUUID());
+        await(() -> consumer.pollOnce());
+
+        assertEquals("CANCELLED", estimateStatus(workOrderId));
+        assertEquals(1L, count("billing_event_inbox", "event_id", failureId));
+        assertTrue(await(() -> publisher.publishNext()));
+        // estimate.created came first in the same FIFO group
+        JsonNode created = mapper.readTree(receiveOutput().body());
+        assertEquals("estimate.created", created.path("type").asText());
+        assertTrue(await(() -> publisher.publishNext()));
+        JsonNode cancelled = mapper.readTree(receiveOutput().body());
+        assertEquals("estimate.cancelled", cancelled.path("type").asText());
+        assertEquals("INSUFFICIENT_STOCK", cancelled.path("data").path("code").asText());
+        assertEquals("Insufficient stock", cancelled.path("data").path("reason").asText());
+        assertEquals(failureId.toString(), cancelled.path("causationId").asText());
+        assertFalse(await(() -> publisher.publishNext()));
+    }
+
+    @Test
+    @DisplayName("reserva confirmada move o orçamento para aguardando decisão sem evento duplicado")
+    void reservationSuccessMovesEstimateToWaitingApproval() throws Exception {
+        UUID serviceId = createService();
+        UUID workOrderId = UUID.randomUUID();
+        UUID openedId = UUID.randomUUID();
+        publishToOsTopic(openedEvent(openedId, workOrderId, serviceId, null, 0), openedId, workOrderId);
+        await(() -> consumer.pollOnce());
+        UUID estimateId = estimateId(workOrderId);
+        UUID reservedId = UUID.randomUUID();
+        String event = reservationEvent(reservedId, "parts.reserved", workOrderId, estimateId);
+        sendToBillingQueue(event, workOrderId, reservedId);
+        await(() -> consumer.pollOnce());
+
+        assertEquals("WAITING_APPROVAL", estimateStatus(workOrderId));
+        assertEquals(1L, count("billing_event_inbox", "event_id", reservedId));
+        assertEquals(0L, countOutboxByEvent(workOrderId, "estimate.cancelled"));
+    }
+
     private UUID createService() {
         ServiceItem service = ServiceItem.register("Revisão inicial", null, new BigDecimal("100.00"), 60, true);
         return inTransaction(() -> serviceCatalog.save(service)).getId();
@@ -230,6 +306,42 @@ class WorkOrderOpenedConsumerIT {
             parts.addObject().put("partId", partId.toString()).put("quantity", quantity);
         }
         return mapper.writeValueAsString(root);
+    }
+
+    private String reservationFailedEvent(UUID eventId, UUID workOrderId, UUID estimateId) throws Exception {
+        return reservationEvent(eventId, "parts.reservation-failed", workOrderId, estimateId);
+    }
+
+    private String reservationEvent(UUID eventId, String type, UUID workOrderId, UUID estimateId) throws Exception {
+        ObjectNode root = mapper.createObjectNode();
+        root.put("eventId", eventId.toString());
+        root.put("type", type);
+        root.put("version", 1);
+        root.put("sagaId", UUID.randomUUID().toString());
+        root.put("correlationId", UUID.randomUUID().toString());
+        root.put("causationId", UUID.randomUUID().toString());
+        root.put("workOrderId", workOrderId.toString());
+        root.put("occurredAt", Instant.now().toString());
+        ObjectNode data = root.putObject("data").put("estimateId", estimateId.toString())
+                .put("reservationId", estimateId.toString());
+        if (type.equals("parts.reservation-failed")) {
+            data.put("code", "INSUFFICIENT_STOCK").put("message", "Insufficient stock");
+        }
+        return mapper.writeValueAsString(root);
+    }
+
+    private long countOutboxByEvent(UUID workOrderId, String eventType) {
+        return inTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                SELECT count(*) FROM oficina_billing.billing_event_outbox
+                WHERE work_order_id = :workOrderId AND event_type = :eventType
+                """, Long.class).setParameter("workOrderId", workOrderId).setParameter("eventType", eventType)
+                .getSingleResult()));
+    }
+
+    private String estimateStatus(UUID workOrderId) {
+        return inTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery(
+                "SELECT status FROM oficina_billing.estimate WHERE work_order_id = :workOrderId", String.class)
+                .setParameter("workOrderId", workOrderId).getSingleResult()));
     }
 
     private long count(String table, String column, UUID value) {

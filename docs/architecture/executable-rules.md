@@ -129,7 +129,7 @@ Lê `pom.xml` e afirma:
 
 | Regra | Como |
 |---|---|
-| Gate JaCoCo ≥ 0.80 em `LINE`, único `<limit>` | propriedade `jacoco.minimum-line-coverage` ≥ 0.80; plugin `jacoco-maven-plugin` com exatamente um `<limit>` cujo `<counter>` é `LINE` |
+| Gate JaCoCo ≥ 0.85 em `LINE`, único `<limit>` | propriedade `jacoco.minimum-line-coverage` ≥ 0.85; plugin `jacoco-maven-plugin` com exatamente um `<limit>` cujo `<counter>` é `LINE` |
 | Nenhuma exclusão de cobertura | plugin JaCoCo sem `<excludes>`; pom sem `sonar.coverage.exclusions` |
 | `*IT` rodam por padrão | propriedade `skipITs` ausente ou diferente de `true`; `maven-failsafe-plugin` presente com goal `integration-test` |
 | `quarkus-smallrye-jwt-build` só em `test` | toda dependência com esse `artifactId` (fora de `dependencyManagement`/`plugin`) tem `<scope>test</scope>` |

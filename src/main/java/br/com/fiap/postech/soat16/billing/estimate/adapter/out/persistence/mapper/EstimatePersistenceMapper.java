@@ -19,6 +19,7 @@ public final class EstimatePersistenceMapper {
         entity.setCorrelationId(estimate.getCorrelationId());
         entity.setTotalAmount(estimate.getTotalAmount());
         entity.setCreatedAt(estimate.getCreatedAt());
+        entity.setStatus("PENDING_RESERVATION");
         entity.setItems(estimate.getItems().stream().map(item -> {
             var itemEntity = new EstimateItemJpaEntity();
             itemEntity.setId(UUID.randomUUID());

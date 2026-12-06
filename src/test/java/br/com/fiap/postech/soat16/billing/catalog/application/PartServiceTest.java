@@ -27,6 +27,7 @@ import br.com.fiap.postech.soat16.billing.catalog.application.command.CreatePart
 import br.com.fiap.postech.soat16.billing.catalog.application.command.DeletePartCommand;
 import br.com.fiap.postech.soat16.billing.catalog.application.command.FindPartQuery;
 import br.com.fiap.postech.soat16.billing.catalog.application.command.UpdatePartCommand;
+import br.com.fiap.postech.soat16.billing.catalog.application.port.out.PartCreatedEventPort;
 import br.com.fiap.postech.soat16.billing.catalog.application.port.out.PartPersistencePort;
 import br.com.fiap.postech.soat16.billing.catalog.application.result.PartResult;
 import br.com.fiap.postech.soat16.billing.catalog.domain.exception.InvalidPartException;
@@ -46,6 +47,9 @@ class PartServiceTest {
     @Mock
     private PartPersistencePort persistence;
 
+    @Mock
+    private PartCreatedEventPort partCreatedEvent;
+
     private PartService service;
 
     private static Part persisted() {
@@ -55,7 +59,7 @@ class PartServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PartService(persistence);
+        service = new PartService(persistence, partCreatedEvent);
     }
 
     @Nested
@@ -108,6 +112,8 @@ class PartServiceTest {
         @DisplayName("deve registrar o agregado com o tipo padrão e persistir")
         void shouldCreate() {
             when(persistence.save(any(Part.class))).thenReturn(Uni.createFrom().item(persisted()));
+            when(partCreatedEvent.publishCreated(ID, "Filtro de oleo", "UN"))
+                    .thenReturn(Uni.createFrom().voidItem());
 
             PartResult result = service
                     .create(new CreatePartCommand("Filtro de oleo", "desc", PRICE, "UN", null))
@@ -118,6 +124,7 @@ class PartServiceTest {
             assertNull(saved.getValue().getId());
             assertEquals(PartType.PART, saved.getValue().getPartType());
             assertEquals(ID, result.id());
+            verify(partCreatedEvent).publishCreated(ID, "Filtro de oleo", "UN");
         }
 
         @Test

@@ -27,7 +27,7 @@
 ./mvnw --batch-mode verify
   Surefire:  N testes, 0 falhas
   Failsafe:  M testes, 0 falhas
-  JaCoCo:    XX,X% de linhas (gate 80%)
+  JaCoCo:    XX,X% de linhas (gate 85%)
   Spotless / Checkstyle / PMD / SpotBugs: OK
 check-contract-parity: ...
 ```

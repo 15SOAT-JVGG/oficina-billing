@@ -1,7 +1,7 @@
 name: Workflow CI
 
 # Gate de PR do oficina-billing: secrets, SAST, build com testes (unitários e *IT com Postgres
-# real), cobertura ≥ 80% e SonarCloud bloqueante. Não há entrada para pular testes: o que o CI
+# real), cobertura ≥ 85% e SonarCloud bloqueante. Não há entrada para pular testes: o que o CI
 # prova é o mesmo que ./mvnw verify prova na máquina de quem abriu o PR.
 #
 # Todos os jobs são locais a este repositório, pelo mesmo motivo do oficina-app: workflows

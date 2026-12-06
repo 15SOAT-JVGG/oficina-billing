@@ -31,6 +31,8 @@ public class EstimateEventEncoder {
     }
     private JsonSchema createdSchema;
     private JsonSchema failedSchema;
+    private JsonSchema cancelledSchema;
+    private JsonSchema partCreatedSchema;
 
     @PostConstruct
     void initialize() {
@@ -39,6 +41,8 @@ public class EstimateEventEncoder {
         var factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
         createdSchema = load(factory, config, "estimate-created");
         failedSchema = load(factory, config, "estimate-creation-failed");
+        cancelledSchema = load(factory, config, "estimate-cancelled");
+        partCreatedSchema = load(factory, config, "part-created");
     }
 
     public String encodeCreated(Estimate estimate, java.util.UUID eventId) {
@@ -66,6 +70,34 @@ public class EstimateEventEncoder {
         data.put("code", failure.code());
         data.put("message", failure.message());
         return writeAndValidate(root, failedSchema);
+    }
+
+    public String encodeCancelled(java.util.UUID eventId, java.util.UUID estimateId, java.util.UUID workOrderId,
+            java.util.UUID sagaId, java.util.UUID correlationId, java.util.UUID causationId,
+            String code, String reason) {
+        ObjectNode root = envelope(eventId, "estimate.cancelled", workOrderId, sagaId, correlationId, causationId);
+        ObjectNode data = root.putObject("data");
+        data.put("estimateId", estimateId.toString());
+        data.put("code", code);
+        data.put("reason", reason);
+        return writeAndValidate(root, cancelledSchema);
+    }
+
+    public String encodePartCreated(java.util.UUID eventId, java.util.UUID partId, String name, String unit) {
+        ObjectNode root = mapper.createObjectNode();
+        root.put("eventId", eventId.toString());
+        root.put("type", "part.created");
+        root.put("version", 1);
+        root.putNull("sagaId");
+        root.putNull("correlationId");
+        root.putNull("causationId");
+        root.putNull("workOrderId");
+        root.put("occurredAt", Instant.now().toString());
+        ObjectNode data = root.putObject("data");
+        data.put("partId", partId.toString());
+        data.put("name", name);
+        data.put("unit", unit);
+        return writeAndValidate(root, partCreatedSchema);
     }
 
     private ObjectNode envelope(java.util.UUID eventId, String type, java.util.UUID workOrderId,

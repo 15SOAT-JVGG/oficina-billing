@@ -35,11 +35,14 @@ public class LocalStackEventResource implements QuarkusTestResourceLifecycleMana
                         .credentialsProvider(credentials()).build()) {
             String osTopicArn = createTopic(sns, "os-events.fifo");
             String billingTopicArn = createTopic(sns, "billing-events.fifo");
+            String executionTopicArn = createTopic(sns, "execution-events.fifo");
             String billingQueueUrl = createQueue(sqs, "billing-events.fifo");
             String osQueueUrl = createQueue(sqs, "os-events.fifo");
             subscribe(sns, sqs, osTopicArn, billingQueueUrl, "[\"work-order.opened\"]");
+            subscribe(sns, sqs, executionTopicArn, billingQueueUrl,
+                    "[\"parts.reserved\",\"parts.reservation-failed\"]");
             subscribe(sns, sqs, billingTopicArn, osQueueUrl,
-                    "[\"estimate.created\",\"estimate.creation-failed\"]");
+                    "[\"estimate.created\",\"estimate.creation-failed\",\"estimate.cancelled\"]");
             return Map.ofEntries(
                     Map.entry("quarkus.scheduler.enabled", "false"),
                     Map.entry("app.events.aws.region", REGION),

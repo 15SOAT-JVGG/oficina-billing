@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import br.com.fiap.postech.soat16.billing.catalog.application.port.out.PartCreatedEventPort;
 import br.com.fiap.postech.soat16.billing.estimate.adapter.out.messaging.EstimateEventEncoder;
 import br.com.fiap.postech.soat16.billing.estimate.application.command.EstimateCreationFailureCommand;
 import br.com.fiap.postech.soat16.billing.estimate.application.port.out.EventInboxPort;
@@ -16,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 
 @ApplicationScoped
 @RequiredArgsConstructor
-public class BillingEventJournalAdapter implements EventInboxPort, EventOutboxPort {
+public class BillingEventJournalAdapter implements EventInboxPort, EventOutboxPort, PartCreatedEventPort {
 
     private final EstimateEventEncoder encoder;
 
@@ -47,15 +48,41 @@ public class BillingEventJournalAdapter implements EventInboxPort, EventOutboxPo
                 encoder.encodeFailed(failure), traceparent);
     }
 
+    @Override
+    public Uni<Void> recordCancelled(UUID estimateId, UUID workOrderId, UUID sagaId, UUID correlationId,
+            UUID causationId, String code, String reason, String traceparent) {
+        UUID eventId = UUID.randomUUID();
+        return insertOutbox(eventId, workOrderId, "estimate.cancelled",
+                encoder.encodeCancelled(eventId, estimateId, workOrderId, sagaId, correlationId, causationId,
+                        code, reason), traceparent);
+    }
+
+    @Override
+    public Uni<Void> publishCreated(UUID partId, String name, String unit) {
+        UUID eventId = UUID.randomUUID();
+        return Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                INSERT INTO oficina_billing.billing_event_outbox
+                    (event_id, work_order_id, message_group_id, event_type, payload, traceparent, created_at)
+                VALUES (:eventId, NULL, :groupId, 'part.created',
+                    CAST(CAST(:payload AS text) AS jsonb), :traceparent, now())
+                """)
+                .setParameter("eventId", eventId)
+                .setParameter("groupId", partId.toString())
+                .setParameter("payload", encoder.encodePartCreated(eventId, partId, name, unit))
+                .setParameter("traceparent", null)
+                .executeUpdate().replaceWithVoid());
+    }
+
     private Uni<Void> insertOutbox(UUID eventId, UUID workOrderId, String eventType, String payload,
             String traceparent) {
         return Panache.getSession().flatMap(session -> session.createNativeQuery("""
                 INSERT INTO oficina_billing.billing_event_outbox
-                    (event_id, work_order_id, event_type, payload, traceparent, created_at)
-                VALUES (:eventId, :workOrderId, :eventType, CAST(CAST(:payload AS text) AS jsonb), :traceparent, now())
+                    (event_id, work_order_id, message_group_id, event_type, payload, traceparent, created_at)
+                VALUES (:eventId, :workOrderId, :groupId, :eventType, CAST(CAST(:payload AS text) AS jsonb), :traceparent, now())
                 """)
                 .setParameter("eventId", eventId)
                 .setParameter("workOrderId", workOrderId)
+                .setParameter("groupId", workOrderId.toString())
                 .setParameter("eventType", eventType)
                 .setParameter("payload", payload)
                 .setParameter("traceparent", traceparent)

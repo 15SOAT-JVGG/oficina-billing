@@ -44,6 +44,9 @@ public class EstimateJpaEntity {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "status", nullable = false)
+    private String status;
+
     @OneToMany(mappedBy = "estimate", cascade = CascadeType.PERSIST, orphanRemoval = true)
     private List<EstimateItemJpaEntity> items = new ArrayList<>();
 }

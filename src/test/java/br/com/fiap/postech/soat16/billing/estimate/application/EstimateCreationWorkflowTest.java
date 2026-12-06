@@ -1,6 +1,7 @@
 package br.com.fiap.postech.soat16.billing.estimate.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -115,6 +116,23 @@ class EstimateCreationWorkflowTest {
         }
 
         @Test
+        @DisplayName("publica falha quando a peça solicitada não existe")
+        void recordsMissingPart() {
+            var command = request(List.of(), List.of(new PartReferenceCommand(PART_ID, 1)));
+            when(inbox.claim(EVENT_ID, WORK_ORDER_ID, "work-order.opened")).thenReturn(Uni.createFrom().item(true));
+            when(catalog.findPart(PART_ID)).thenReturn(Uni.createFrom().item(Optional.empty()));
+            when(outbox.recordFailed(any(), any())).thenReturn(Uni.createFrom().voidItem());
+
+            assertEquals(WorkOrderOpenedOutcome.FAILED, workflow.process(command).await().indefinitely().outcome());
+
+            ArgumentCaptor<EstimateCreationFailureCommand> failure =
+                    ArgumentCaptor.forClass(EstimateCreationFailureCommand.class);
+            verify(outbox).recordFailed(failure.capture(), any());
+            assertEquals("PART_NOT_FOUND", failure.getValue().code());
+            verify(estimates, never()).save(any());
+        }
+
+        @Test
         @DisplayName("não cria orçamento para abertura sem solicitação inicial")
         void acceptsOpeningWithoutInitialRequest() {
             when(inbox.claim(EVENT_ID, WORK_ORDER_ID, "work-order.opened")).thenReturn(Uni.createFrom().item(true));
@@ -140,6 +158,13 @@ class EstimateCreationWorkflowTest {
             verify(catalog, never()).findService(any());
             verify(estimates, never()).save(any());
             verify(outbox, never()).recordCreated(any(), any());
+        }
+
+
+        @Test
+        @DisplayName("rejeita quantidade não positiva na referência de peça")
+        void rejectsNonPositivePartQuantity() {
+            assertThrows(IllegalArgumentException.class, () -> new PartReferenceCommand(PART_ID, 0));
         }
     }
 

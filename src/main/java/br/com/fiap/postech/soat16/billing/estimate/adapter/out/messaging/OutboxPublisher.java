@@ -33,12 +33,13 @@ public class OutboxPublisher {
             return Uni.createFrom().item(false);
         }
         return Panache.withTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
-                SELECT o.sequence_id, o.event_id, o.work_order_id, o.event_type,
+                SELECT o.sequence_id, o.event_id, COALESCE(o.message_group_id, o.work_order_id::text), o.event_type,
                        CAST(o.payload AS text), o.traceparent
                 FROM oficina_billing.billing_event_outbox o
                 WHERE o.published_at IS NULL AND NOT EXISTS (
                     SELECT 1 FROM oficina_billing.billing_event_outbox earlier
-                    WHERE earlier.work_order_id = o.work_order_id AND earlier.published_at IS NULL
+                    WHERE COALESCE(earlier.message_group_id, earlier.work_order_id::text)
+                        = COALESCE(o.message_group_id, o.work_order_id::text) AND earlier.published_at IS NULL
                       AND earlier.sequence_id < o.sequence_id
                 )
                 ORDER BY o.sequence_id LIMIT 1 FOR UPDATE OF o SKIP LOCKED
@@ -48,9 +49,9 @@ public class OutboxPublisher {
             }
             Object[] row = rows.getFirst();
             UUID eventId = (UUID) row[1];
-            UUID workOrderId = (UUID) row[2];
+            String messageGroupId = (String) row[2];
             var context = Vertx.currentContext();
-            return transport.publish(eventId, workOrderId, (String) row[3], (String) row[4], (String) row[5])
+            return transport.publish(eventId, messageGroupId, (String) row[3], (String) row[4], (String) row[5])
                     .emitOn(task -> context.runOnContext(ignored -> task.run()))
                     .chain(() -> session.createNativeQuery("""
                             UPDATE oficina_billing.billing_event_outbox SET published_at = now()

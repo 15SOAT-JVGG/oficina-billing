@@ -12,7 +12,7 @@ cliente, validade e cobrança (Mercado Pago) seguem pendentes. Saldo de estoque 
 
 Java 21 · Quarkus 3.32 · Hibernate Reactive + Panache · PostgreSQL 16 (banco e schema
 `oficina_billing` próprios) · Flyway · SmallRye JWT (RS256, só validação) · OpenAPI/Swagger ·
-JUnit 5, Mockito, REST-assured, Testcontainers, ArchUnit · JaCoCo ≥ 80% · SonarCloud.
+JUnit 5, Mockito, REST-assured, Testcontainers, ArchUnit · JaCoCo ≥ 85% · SonarCloud.
 
 ## Como subir
 
@@ -57,7 +57,7 @@ Regras verificadas por ArchUnit e testes de contrato. Documentação em [`AGENTS
 
 ```shell
 ./mvnw test                 # unitários e testes de arquitetura (*Test)
-./mvnw verify               # gate completo: + *IT com Postgres real (Docker), Spotless, Checkstyle, PMD, SpotBugs, JaCoCo ≥ 80%
+./mvnw verify               # gate completo: + *IT com Postgres real (Docker), Spotless, Checkstyle, PMD, SpotBugs, JaCoCo ≥ 85%
 ```
 
 Relatório de cobertura em `target/jacoco-report/index.html`. O CI

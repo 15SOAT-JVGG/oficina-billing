@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +54,31 @@ class OutboxPublisherIT {
 
     @ConfigProperty(name = "test.events.os-queue-url")
     String osQueueUrl;
+
+    @BeforeEach
+    void markCatalogEventsFromOtherCasesAsHandled() {
+        await(() -> Panache.withTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                UPDATE oficina_billing.billing_event_outbox SET published_at = now()
+                WHERE published_at IS NULL
+                """).executeUpdate())));
+        drainOutputQueue();
+    }
+
+    private void drainOutputQueue() {
+        try (var sqs = SqsClient.builder().endpointOverride(URI.create(endpoint)).region(Region.US_EAST_1)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("test", "test")))
+                .build()) {
+            for (int i = 0; i < 20; i++) {
+                var response = sqs.receiveMessage(ReceiveMessageRequest.builder().queueUrl(osQueueUrl)
+                        .maxNumberOfMessages(10).waitTimeSeconds(1).build());
+                if (response.messages().isEmpty()) {
+                    return;
+                }
+                response.messages().forEach(message -> sqs.deleteMessage(request -> request.queueUrl(osQueueUrl)
+                        .receiptHandle(message.receiptHandle())));
+            }
+        }
+    }
 
     @Test
     void keepsEventPendingAfterBrokerFailureAndPublishesItOnRetry() throws Exception {

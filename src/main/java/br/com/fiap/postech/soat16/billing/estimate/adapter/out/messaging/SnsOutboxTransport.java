@@ -45,14 +45,14 @@ public class SnsOutboxTransport {
         return topicArn.filter(value -> !value.isBlank()).isPresent();
     }
 
-    public Uni<Void> publish(UUID eventId, UUID workOrderId, String type, String payload, String traceparent) {
+    public Uni<Void> publish(UUID eventId, String messageGroupId, String type, String payload, String traceparent) {
         var attributes = new HashMap<String, MessageAttributeValue>();
         attributes.put("type", attribute(type));
         if (traceparent != null && !traceparent.isBlank()) {
             attributes.put("traceparent", attribute(traceparent));
         }
         var request = PublishRequest.builder().topicArn(topicArn.orElseThrow())
-                .message(payload).messageGroupId(workOrderId.toString())
+                .message(payload).messageGroupId(messageGroupId)
                 .messageDeduplicationId(eventId.toString()).messageAttributes(attributes).build();
         return Uni.createFrom().completionStage(() -> client().publish(request)).replaceWithVoid();
     }

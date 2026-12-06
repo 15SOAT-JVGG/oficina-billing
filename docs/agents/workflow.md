@@ -136,7 +136,7 @@ O PR (e o comentário final na issue) traz, nesta estrutura:
 ./mvnw --batch-mode verify
   Surefire:  N testes, 0 falhas
   Failsafe:  M testes, 0 falhas
-  JaCoCo:    XX,X% de linhas (gate 80%) — target/jacoco-report/index.html
+  JaCoCo:    XX,X% de linhas (gate 85%) — target/jacoco-report/index.html
   Spotless / Checkstyle / PMD / SpotBugs: OK
 check-contract-parity: <resumo: rotas conferidas, divergências>
 
@@ -156,7 +156,7 @@ Uma tarefa executada por agente está pronta quando **todas** as linhas abaixo s
    limitação que impediu a execução está registrada com o que foi executado em substituição.
 3. Os testes de arquitetura ([executable-rules.md](../architecture/executable-rules.md)) passam sem
    alteração nas regras; se uma regra mudou, há ADR ou nota explicando.
-4. Cobertura ≥ 80% de linhas no bundle, sem exclusão nova.
+4. Cobertura ≥ 85% de linhas no bundle, sem exclusão nova.
 5. Toda rota tocada tem `*ControllerIT` cobrindo sucesso e cada erro da tabela de
    [rest-contracts.md](../architecture/rest-contracts.md), e o `*OpenApiContractIT` passa.
 6. Toda mudança de entidade tem migration no mesmo PR e o Hibernate segue em `validate`.
