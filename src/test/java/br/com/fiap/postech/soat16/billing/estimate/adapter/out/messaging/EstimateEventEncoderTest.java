@@ -41,8 +41,8 @@ class EstimateEventEncoderTest {
     void encodesCreatedEvent() throws Exception {
         var serviceId = UUID.randomUUID();
         var partId = UUID.randomUUID();
-        var estimate = Estimate.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-                UUID.randomUUID(), List.of(
+        var estimate = Estimate.create(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "customer@example.com",
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), List.of(
                         new EstimateItem(serviceId, EstimateItemType.SERVICE, "Revisão", 1, new BigDecimal("100.00")),
                         new EstimateItem(partId, EstimateItemType.PART, "Filtro", 2, new BigDecimal("12.50"))),
                 OffsetDateTime.now());

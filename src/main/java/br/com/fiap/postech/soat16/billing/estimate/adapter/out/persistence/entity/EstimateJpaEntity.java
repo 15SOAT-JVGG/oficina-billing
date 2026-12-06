@@ -29,6 +29,12 @@ public class EstimateJpaEntity {
     @Column(name = "work_order_id", nullable = false)
     private UUID workOrderId;
 
+    @Column(name = "customer_id", nullable = false)
+    private UUID customerId;
+
+    @Column(name = "customer_email", nullable = false)
+    private String customerEmail;
+
     @Column(name = "opening_event_id", nullable = false, unique = true)
     private UUID openingEventId;
 
@@ -46,6 +52,21 @@ public class EstimateJpaEntity {
 
     @Column(name = "status", nullable = false)
     private String status;
+
+    @Column(name = "reservation_event_id")
+    private UUID reservationEventId;
+
+    @Column(name = "sent_event_id")
+    private UUID sentEventId;
+
+    @Column(name = "decision_expires_at")
+    private OffsetDateTime decisionExpiresAt;
+
+    @Column(name = "decided_at")
+    private OffsetDateTime decidedAt;
+
+    @Column(name = "decision")
+    private String decision;
 
     @OneToMany(mappedBy = "estimate", cascade = CascadeType.PERSIST, orphanRemoval = true)
     private List<EstimateItemJpaEntity> items = new ArrayList<>();

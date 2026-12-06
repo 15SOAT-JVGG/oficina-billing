@@ -1,5 +1,9 @@
 package br.com.fiap.postech.soat16.billing.estimate.application;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
 import jakarta.enterprise.context.ApplicationScoped;
 
 import br.com.fiap.postech.soat16.billing.estimate.application.command.ProcessReservationResultCommand;
@@ -25,7 +29,10 @@ public class EstimateReservationService {
                 return Uni.createFrom().voidItem();
             }
             if ("parts.reserved".equals(command.eventType())) {
-                return estimates.markWaitingApproval(command.estimateId(), command.workOrderId()).replaceWithVoid();
+                OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+                return estimates.queueDecisionNotification(command.estimateId(), command.workOrderId(), command.eventId(),
+                        UUID.randomUUID(), UUID.randomUUID(), now, now.plusDays(7), command.traceparent())
+                        .replaceWithVoid();
             }
             return estimates.cancel(command.estimateId(), command.workOrderId()).flatMap(changed -> {
                 if (changed == 0) {

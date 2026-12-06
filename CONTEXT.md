@@ -1,8 +1,8 @@
 # Billing
 
 Serviço que detém o catálogo de serviços e peças da oficina com os seus preços e o orçamento inicial
-com snapshot dos itens solicitados. Decisão do cliente, validade e cobrança ainda aguardam issues
-posteriores; para esses termos, o vocabulário de referência segue o `CONTEXT.md` do `oficina-app`.
+com snapshot dos itens solicitados. Também envia o orçamento por e-mail e registra a decisão única do
+cliente; cobrança permanece em issue posterior.
 
 ## Language
 
@@ -56,6 +56,14 @@ _Avoid_: cotação, proposta
 Cópia imutável de um serviço ou peça do catálogo, incluindo referência, descrição, quantidade e preço
 unitário. Não acompanha alterações futuras do catálogo.
 _Avoid_: item de OS, produto precificado
+
+**Decisão do orçamento** (`EstimateDecision`):
+Escolha única do cliente ou operador para aprovar ou rejeitar o orçamento após a notificação enviada.
+_Avoid_: aceite, confirmação
+
+**Token de decisão** (`EstimateDecisionToken`):
+UUID aleatório e ação assinados com chave HMAC dedicada ao Billing; tem validade de sete dias e pode
+ser consumido uma única vez.
 
 ### Fronteiras
 

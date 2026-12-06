@@ -1,4 +1,12 @@
 quarkus:
+  mailer:
+    from: ${SMTP_FROM:oficina@example.invalid}
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    ssl: ${SMTP_SSL:false}
+    mock: ${SMTP_MOCK:false}
   application:
     name: ${project.artifactId}
     version: ${project.version}
@@ -131,6 +139,9 @@ mp:
         location: ${JWT_PUBLIC_KEY_LOCATION:.local-jwt/publicKey.pem}
 
 app:
+  estimate:
+    decision-token-secret: ${ESTIMATE_DECISION_TOKEN_SECRET:}
+    decision-base-url: ${ESTIMATE_DECISION_BASE_URL:http://localhost:8080/v1/public/work-orders/estimate-decisions}
   events:
     aws:
       region: ${APP_EVENTS_AWS_REGION:us-east-1}

@@ -8,6 +8,8 @@
   "occurredAt": "2026-11-12T12:00:00Z",
   "type": "work-order.opened",
   "data": {
+    "customerId": "7b8f9203-2f5c-49bc-bc8d-f5478c134951",
+    "customerEmail": "cliente@example.com",
     "services": [
       {
         "serviceItemId": "75cd9331-ef14-456f-b69e-edfe34cfb0cb"

@@ -175,6 +175,7 @@ class EstimateCreationWorkflowTest {
 
     private static ProcessWorkOrderOpenedCommand request(List<ServiceReferenceCommand> services, List<PartReferenceCommand> parts) {
         return new ProcessWorkOrderOpenedCommand(EVENT_ID, UUID.randomUUID(), UUID.randomUUID(), WORK_ORDER_ID,
-                OffsetDateTime.now(), services, parts, "00-11111111111111111111111111111111-2222222222222222-01");
+                UUID.randomUUID(), "customer@example.com", OffsetDateTime.now(), services, parts,
+                "00-11111111111111111111111111111111-2222222222222222-01");
     }
 }

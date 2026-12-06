@@ -224,8 +224,8 @@ class WorkOrderOpenedConsumerIT {
     }
 
     @Test
-    @DisplayName("reserva confirmada move o orçamento para aguardando decisão sem evento duplicado")
-    void reservationSuccessMovesEstimateToWaitingApproval() throws Exception {
+    @DisplayName("reserva cria tokens e job durável antes de aguardar decisão")
+    void reservationSuccessQueuesCustomerNotification() throws Exception {
         UUID serviceId = createService();
         UUID workOrderId = UUID.randomUUID();
         UUID openedId = UUID.randomUUID();
@@ -237,9 +237,11 @@ class WorkOrderOpenedConsumerIT {
         sendToBillingQueue(event, workOrderId, reservedId);
         await(() -> consumer.pollOnce());
 
-        assertEquals("WAITING_APPROVAL", estimateStatus(workOrderId));
+        assertEquals("PENDING_NOTIFICATION", estimateStatus(workOrderId));
         assertEquals(1L, count("billing_event_inbox", "event_id", reservedId));
         assertEquals(0L, countOutboxByEvent(workOrderId, "estimate.cancelled"));
+        assertEquals(2L, count("estimate_decision_token", "estimate_id", estimateId));
+        assertEquals(1L, count("billing_email_outbox", "estimate_id", estimateId));
     }
 
     private UUID createService() {
@@ -297,6 +299,8 @@ class WorkOrderOpenedConsumerIT {
         root.put("workOrderId", workOrderId.toString());
         root.put("occurredAt", Instant.now().toString());
         ObjectNode data = root.putObject("data");
+        data.put("customerId", UUID.nameUUIDFromBytes(workOrderId.toString().getBytes()).toString());
+        data.put("customerEmail", "customer@example.com");
         var services = data.putArray("services");
         if (serviceId != null) {
             services.addObject().put("serviceItemId", serviceId.toString());

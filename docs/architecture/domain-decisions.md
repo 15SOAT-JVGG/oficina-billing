@@ -107,8 +107,9 @@ inbox e outbox persistentes; a inbox deduplica pelo `eventId`, e a publicação 
 OS como grupo. A decisão de coreografia e o rastreamento da causa seguem a spec #106 e ADR-0004.
 
 Preço, nome e tipo ficam congelados nos itens do orçamento; alterações futuras no catálogo não
-reescrevem o snapshot. Token de aceite, decisão do cliente, validade, cobrança e fluxos legados não
-fazem parte desta entrega.
+reescrevem o snapshot. Issue #111 acrescenta notificação durável por e-mail, token HMAC de decisão
+única, estados da aprovação e eventos `estimate.sent-to-customer`, `estimate.approved` e
+`estimate.rejected`. A cobrança permanece fora desta issue.
 
 ## Pendências que um agente não decide sozinho
 

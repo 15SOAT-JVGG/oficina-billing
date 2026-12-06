@@ -28,10 +28,19 @@ de resultados contra a OS/saga/correlação/causa pendente.
 
 Execution's `parts.reserved` and `parts.reservation-failed` events are consumed from the shared
 Execution FIFO subscription. Billing deduplicates each by `eventId` in `billing_event_inbox`.
-Success moves the estimate to `WAITING_APPROVAL`; failure changes `PENDING_RESERVATION` to
+Success stores two single-use decision token IDs and a durable mail job, changing the estimate to
+`PENDING_NOTIFICATION`. Only after SMTP succeeds does Billing move it to `WAITING_APPROVAL` and
+publish `estimate.sent-to-customer` with the estimate ID and expiry; the event never contains a
+decision token. SMTP failures retry from the database job. Failure changes `PENDING_RESERVATION` to
 `CANCELLED` and emits `estimate.cancelled` with the Execution `code` and `message` as `reason`.
 The cancellation event's `causationId` is the failure event ID. The transaction commits inbox,
 state transition and outbox together.
+
+The customer or an operator can make one decision. The database transaction changes state, consumes
+the decision tokens, and writes `estimate.approved` or `estimate.rejected` to the outbox. Both events
+carry `estimateId` and `reservationId` (equal to the estimate ID), and use the `estimate.sent-to-customer`
+event as `causationId`. Links are HMAC-signed with the dedicated Billing secret; only the e-mail has
+the signed token.
 
 `part.created` is a catalog event and has no OS, saga or correlation. Its envelope uses null for
 those identifiers; its FIFO message group is `partId`. This is the documented catalog exception
