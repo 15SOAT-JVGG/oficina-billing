@@ -31,6 +31,7 @@ public class PostgresTestResource implements QuarkusTestResourceLifecycleManager
                 postgres.getHost(), port, postgres.getDatabaseName(), SCHEMA);
 
         return Map.of(
+                "quarkus.http.test-port", "0",
                 "quarkus.datasource.reactive.url", reactiveUrl,
                 "quarkus.datasource.jdbc.url", jdbcUrl,
                 "quarkus.datasource.username", postgres.getUsername(),

@@ -11,6 +11,7 @@ import br.com.fiap.postech.soat16.billing.catalog.application.command.CreatePart
 import br.com.fiap.postech.soat16.billing.catalog.application.command.DeletePartCommand;
 import br.com.fiap.postech.soat16.billing.catalog.application.command.FindPartQuery;
 import br.com.fiap.postech.soat16.billing.catalog.application.command.UpdatePartCommand;
+import br.com.fiap.postech.soat16.billing.catalog.application.port.out.PartCreatedEventPort;
 import br.com.fiap.postech.soat16.billing.catalog.application.port.out.PartPersistencePort;
 import br.com.fiap.postech.soat16.billing.catalog.application.result.PartResult;
 import br.com.fiap.postech.soat16.billing.catalog.domain.exception.PartNotFoundException;
@@ -26,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 public class PartService {
 
     private final PartPersistencePort partPersistence;
+    private final PartCreatedEventPort partCreatedEvent;
 
     @WithSession
     public Uni<List<PartResult>> listAll() {
@@ -46,7 +48,10 @@ public class PartService {
                 command.unitPrice(),
                 command.unit(),
                 command.partType());
-        return partPersistence.save(part).map(PartResult::from);
+        return partPersistence.save(part)
+                .flatMap(saved -> partCreatedEvent.publishCreated(saved.getId(), saved.getName(), saved.getUnit())
+                        .replaceWith(saved))
+                .map(PartResult::from);
     }
 
     @WithTransaction

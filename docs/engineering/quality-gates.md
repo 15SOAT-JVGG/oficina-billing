@@ -1,7 +1,7 @@
 # Quality gates: build, cobertura, análise estática, SonarCloud e CI
 
 `./mvnw verify` é o gate inteiro num comando, local e no CI: compila, roda `*Test`, roda `*IT`,
-aplica Spotless, Checkstyle, PMD/CPD e SpotBugs, gera o relatório JaCoCo e reprova abaixo de 80% de
+aplica Spotless, Checkstyle, PMD/CPD e SpotBugs, gera o relatório JaCoCo e reprova abaixo de 85% de
 linhas. O SonarCloud roda em seguida no CI e bloqueia o PR se o quality gate falhar. Este documento é
 a especificação do `pom.xml` e do workflow; `BuildContractTest`
 ([executable-rules.md](../architecture/executable-rules.md)) impede que o pom se afaste dela.
@@ -11,7 +11,7 @@ a especificação do `pom.xml` e do workflow; `BuildContractTest`
 | No monólito | Aqui | Por quê |
 |---|---|---|
 | `skipITs=true`; Surefire roda `*IT` só com `-Pitest`; CI nunca passa `-Pitest` | Failsafe roda `*IT` em `integration-test` por padrão; `-DskipITs` é opt-out local | Issue #107 exige `*IT` com Postgres real no CI; cobertura passa a refletir o serviço inteiro |
-| Cobertura medida só com unitários | Um `jacoco.exec` recebe Surefire e Failsafe (`append`), relatório e `check` no `verify` após o Failsafe | O gate de 80% vale sobre a soma |
+| Cobertura medida só com unitários | Um `jacoco.exec` recebe Surefire e Failsafe (`append`), relatório e `check` no `verify` após o Failsafe | O gate de 85% vale sobre a soma |
 | `sonar.exclusions`/`sonar.coverage.exclusions` para DTOs | Nenhuma exclusão | Não há gate fictício: o que vai para a imagem é medido |
 | Sonar apontando para SonarQube de homelab, desligado | SonarCloud via `sonar-maven-plugin`, `-Dsonar.qualitygate.wait=true` | Repositório público; gate bloqueante exigido pela spec |
 | Testes de arquitetura por varredura de texto | ArchUnit (`archunit-junit5`) + testes de contrato | Regras por padrão de pacote, válidas para contextos futuros |
@@ -35,7 +35,7 @@ ao monólito, para que uma pessoa ou agente transite entre os repositórios sem 
 | `maven-checkstyle-plugin` | 3.6.0 | `config/checkstyle/checkstyle.xml` copiado do monólito (140 colunas, sem `*` import, chaves obrigatórias, nomes); `failsOnError`; inclui testes |
 | `maven-pmd-plugin` | 3.28.0 (PMD 7.24.0) | `config/pmd/ruleset.xml` copiado do monólito (`bestpractices` + `errorprone` com as mesmas exclusões); goals `check` e `cpd-check`; `failOnViolation` |
 | `spotbugs-maven-plugin` | 4.9.8.3 | `threshold=Medium`, `effort=Default`, `config/spotbugs/exclude.xml` **vazio** no início; cada exclusão futura leva comentário com a classe e o motivo |
-| `jacoco-maven-plugin` | 0.8.14 | `prepare-agent`; `report` em `target/jacoco-report`; `check` com `BUNDLE` / `LINE` / `COVEREDRATIO` ≥ `${jacoco.minimum-line-coverage}` (= `0.80`) |
+| `jacoco-maven-plugin` | 0.8.14 | `prepare-agent`; `report` em `target/jacoco-report`; `check` com `BUNDLE` / `LINE` / `COVEREDRATIO` ≥ `${jacoco.minimum-line-coverage}` (= `0.85`) |
 | `maven-surefire-plugin` | 3.5.4 | inclui `**/*Test.java`; `argLine` com `@{argLine}` + byte-buddy-agent (mesmo truque do monólito para o Mockito no JDK 21) |
 | `maven-failsafe-plugin` | 3.5.4 | inclui `**/*IT.java`; goals `integration-test` e `verify`; mesmo `argLine` |
 | `sonar-maven-plugin` | 5.1.x | sem configuração no pom além de `sonar.host.url=https://sonarcloud.io` e `sonar.coverage.jacoco.xmlReportPaths` |
@@ -53,7 +53,7 @@ em `verify`) executem depois do `failsafe:verify` e vejam a cobertura dos `*IT`.
 
 ## Cobertura
 
-**[OBRIGATÓRIO]** ≥ 80% de linhas no bundle, unitários + integração. Relatório em
+**[OBRIGATÓRIO]** ≥ 85% de linhas no bundle, unitários + integração. Relatório em
 `target/jacoco-report/index.html`, XML em `target/jacoco-report/jacoco.xml` (lido pelo Sonar).
 
 **[OBRIGATÓRIO]** Cobertura abaixo do gate se resolve escrevendo o teste que falta

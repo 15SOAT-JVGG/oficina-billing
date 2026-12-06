@@ -1,6 +1,6 @@
 # Testes
 
-Dois níveis, dois sufixos, duas fases do Maven. A cobertura mínima é de **80% de linhas no bundle**,
+Dois níveis, dois sufixos, duas fases do Maven. A cobertura mínima é de **85% de linhas no bundle**,
 medida sobre a soma dos dois níveis, e é gate do `verify`. Um bom teste verifica comportamento pela
 interface pública (resposta HTTP, estado lido pela API, exceção lançada pelo agregado), não a
 implementação.
@@ -37,7 +37,7 @@ teste usam identificadores únicos (`UUID.randomUUID()` no nome) em vez de limpa
 | Arquitetura | `architecture/*Test` | [executable-rules.md](../architecture/executable-rules.md) |
 
 **[OBRIGATÓRIO]** Para cada classe nova ou alterada: caminho de sucesso, cada ramo condicional,
-cada invariante e cada exceção. Cobertura abaixo de 80% é sintoma; a correção é testar o que falta,
+cada invariante e cada exceção. Cobertura abaixo de 85% é sintoma; a correção é testar o que falta,
 nunca excluir da medição ([quality-gates.md](quality-gates.md)).
 
 ## `*IT` de rota

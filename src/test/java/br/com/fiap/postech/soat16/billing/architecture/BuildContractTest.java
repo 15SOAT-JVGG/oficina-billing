@@ -32,7 +32,7 @@ import org.w3c.dom.NodeList;
 class BuildContractTest {
 
     private static final Path POM = PROJECT_ROOT.resolve("pom.xml");
-    private static final BigDecimal MINIMUM_COVERAGE = new BigDecimal("0.80");
+    private static final BigDecimal MINIMUM_COVERAGE = new BigDecimal("0.85");
 
     private static Document pom;
 
@@ -106,12 +106,12 @@ class BuildContractTest {
     class Coverage {
 
         @Test
-        @DisplayName("o gate é de pelo menos 80% de linhas")
+        @DisplayName("o gate é de pelo menos 85% de linhas")
         void minimumLineCoverage() {
             String minimum = property("jacoco.minimum-line-coverage");
             assertNotNull(minimum, "propriedade jacoco.minimum-line-coverage ausente");
             assertTrue(new BigDecimal(minimum).compareTo(MINIMUM_COVERAGE) >= 0,
-                    "gate de cobertura abaixo de 80%: " + minimum);
+                    "gate de cobertura abaixo de 85%: " + minimum);
         }
 
         @Test
