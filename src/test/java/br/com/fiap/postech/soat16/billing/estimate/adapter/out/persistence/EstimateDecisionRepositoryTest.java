@@ -49,6 +49,14 @@ class EstimateDecisionRepositoryTest {
     }
 
     @Test
+    void rejectsTokenWhenEstimateDeadlinePassedButTokenIsStillValid() {
+        Object[] row = new Object[] { UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "APPROVE", OffsetDateTime.parse("2026-12-07T15:00:00Z"), null,
+                "WAITING_APPROVAL", OffsetDateTime.parse("2026-12-06T14:59:59Z") };
+        assertEquals(410, decideByToken(List.<Object[]>of(row), "APPROVE").await().indefinitely());
+    }
+
+    @Test
     void rejectsDecisionAtDeadlineWithoutMutatingEstimateTokenOrOutbox() {
         Object[] row = row("APPROVE", null, OffsetDateTime.parse("2026-12-06T15:00:00Z"), "WAITING_APPROVAL");
         Mutiny.Session session = mock(Mutiny.Session.class);
@@ -81,6 +89,23 @@ class EstimateDecisionRepositoryTest {
     }
 
     @Test
+    void rejectsAuthenticatedDecisionWhenEstimateIsNoLongerWaiting() {
+        Object[] row = new Object[] { UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), OffsetDateTime.parse("2026-12-07T15:00:00Z"), "APPROVED" };
+        Mutiny.Session session = mock(Mutiny.Session.class);
+        Mutiny.Query<Object[]> query = mock(Mutiny.Query.class);
+        when(session.createNativeQuery(anyString(), eq(Object[].class))).thenReturn(query);
+        when(query.setParameter(anyString(), any())).thenReturn(query);
+        when(query.getResultList()).thenReturn(Uni.createFrom().item(List.<Object[]>of(row)));
+        try (MockedStatic<Panache> panache = mockStatic(Panache.class)) {
+            panache.when(Panache::getSession).thenReturn(Uni.createFrom().item(session));
+            assertEquals(409, repository().decide(UUID.randomUUID(), UUID.randomUUID(), "APPROVE", UUID.randomUUID())
+                    .await().indefinitely());
+        }
+        verify(session, times(1)).createNativeQuery(anyString(), eq(Object[].class));
+    }
+
+    @Test
     void savesDecisionConsumesLinkAndPersistsOutboxAtomically() {
         Object[] row = row("APPROVE", null, OffsetDateTime.parse("2026-12-07T15:00:00Z"), "WAITING_APPROVAL");
         Mutiny.Session session = mock(Mutiny.Session.class);
@@ -103,6 +128,30 @@ class EstimateDecisionRepositoryTest {
             panache.when(Panache::getSession).thenReturn(Uni.createFrom().item(session));
             var repository = repository();
             assertEquals(204, repository.decideByToken(UUID.randomUUID(), "APPROVE").await().indefinitely());
+        }
+    }
+
+    @Test
+    void savesAuthenticatedDecisionWithoutConsumingADecisionToken() {
+        Object[] row = new Object[] { UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), OffsetDateTime.parse("2026-12-07T15:00:00Z"), "WAITING_APPROVAL" };
+        Mutiny.Session session = mock(Mutiny.Session.class);
+        Mutiny.Query<Object[]> select = mock(Mutiny.Query.class);
+        Mutiny.Query<Integer> update = mock(Mutiny.Query.class);
+        Mutiny.Query<Integer> outbox = mock(Mutiny.Query.class);
+        when(session.createNativeQuery(anyString(), eq(Object[].class))).thenReturn(select);
+        when(select.setParameter(anyString(), any())).thenReturn(select);
+        when(select.getResultList()).thenReturn(Uni.createFrom().item(List.<Object[]>of(row)));
+        doReturn(update, outbox).when(session).createNativeQuery(anyString());
+        when(update.setParameter(anyString(), any())).thenReturn(update);
+        when(update.executeUpdate()).thenReturn(Uni.createFrom().item(1));
+        when(outbox.setParameter(anyString(), any())).thenReturn(outbox);
+        when(outbox.executeUpdate()).thenReturn(Uni.createFrom().item(1));
+
+        try (MockedStatic<Panache> panache = mockStatic(Panache.class)) {
+            panache.when(Panache::getSession).thenReturn(Uni.createFrom().item(session));
+            assertEquals(204, repository().decide(UUID.randomUUID(), UUID.randomUUID(), "APPROVE", UUID.randomUUID())
+                    .await().indefinitely());
         }
     }
 
