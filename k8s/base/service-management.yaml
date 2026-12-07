@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: oficina-billing-management
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: oficina-billing
+  ports:
+    - name: management
+      port: 9000
+      targetPort: management
+      protocol: TCP
