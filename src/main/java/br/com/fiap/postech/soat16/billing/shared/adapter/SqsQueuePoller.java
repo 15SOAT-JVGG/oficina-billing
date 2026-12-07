@@ -15,7 +15,10 @@ import io.vertx.core.Vertx;
 import lombok.RequiredArgsConstructor;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
+import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityRequest;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
+import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 
 /** Compartilha apenas o transporte SQS entre adaptadores de entrada independentes. */
@@ -37,7 +40,8 @@ public class SqsQueuePoller {
 
     public Uni<Void> poll(String queue, BiFunction<String, String, Uni<?>> handler) {
         var request = ReceiveMessageRequest.builder().queueUrl(queue).maxNumberOfMessages(1)
-                .waitTimeSeconds(1).messageAttributeNames("All").build();
+                .waitTimeSeconds(1).messageAttributeNames("All")
+                .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT).build();
         var context = Vertx.currentContext();
         return Uni.createFrom().completionStage(() -> client().receiveMessage(request))
                 .emitOn(task -> context.runOnContext(ignored -> task.run()))
@@ -52,8 +56,18 @@ public class SqsQueuePoller {
                             .chain(() -> Uni.createFrom().completionStage(() -> client().deleteMessage(
                                     DeleteMessageRequest.builder().queueUrl(queue)
                                             .receiptHandle(message.receiptHandle()).build())))
-                            .replaceWithVoid();
+                            .replaceWithVoid()
+                            .onFailure().call(error -> retry(queue, message, error));
                 });
+    }
+
+    private Uni<Void> retry(String queue, Message message, Throwable error) {
+        String receiveCount = message.attributes().get(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT);
+        int delay = SqsRetryPolicy.visibilitySeconds(receiveCount);
+        Log.errorf(error, "Billing SQS event failed; retry scheduled in %d seconds", delay);
+        return Uni.createFrom().completionStage(() -> client().changeMessageVisibility(
+                ChangeMessageVisibilityRequest.builder().queueUrl(queue).receiptHandle(message.receiptHandle())
+                        .visibilityTimeout(delay).build())).replaceWithVoid();
     }
 
     public Uni<Void> pollConfigured(Optional<String> queueUrl, BiFunction<String, String, Uni<?>> handler) {
