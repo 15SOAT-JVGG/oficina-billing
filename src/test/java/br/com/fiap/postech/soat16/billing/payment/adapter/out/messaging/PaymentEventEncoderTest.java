@@ -1,6 +1,7 @@
 package br.com.fiap.postech.soat16.billing.payment.adapter.out.messaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -45,6 +46,18 @@ class PaymentEventEncoderTest {
         var event = new ObjectMapper().readTree(encoder.encode("payment.confirmed", UUID.randomUUID(), charge));
         assertEquals("00000000-0000-4000-8000-000000000114", event.path("causationId").asText());
         assertSchema("payment-confirmed", event);
+    }
+
+    @Test
+    @DisplayName("rejeita tipo sem schema e dados incompatíveis com o schema")
+    void rejectsUnsupportedTypeAndInvalidCharge() {
+        var eventId = UUID.randomUUID();
+        assertThrows(IllegalStateException.class, () -> encoder.encode("payment.unknown", eventId, charge()));
+        PendingChargeCommand invalidCurrency = new PendingChargeCommand(charge().id(), charge().estimateId(),
+                charge().workOrderId(), charge().customerId(), charge().customerEmail(), charge().sagaId(),
+                charge().correlationId(), charge().amount(), "USD", charge().createdAt(), charge().executionEventId(),
+                charge().chargeIssuedEventId(), charge().idempotencyKey(), charge().traceparent());
+        assertThrows(IllegalStateException.class, () -> encoder.encode("payment.confirmed", eventId, invalidCurrency));
     }
 
     private void assertSchema(String name, com.fasterxml.jackson.databind.JsonNode event) throws Exception {

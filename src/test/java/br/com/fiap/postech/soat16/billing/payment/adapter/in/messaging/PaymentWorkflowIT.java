@@ -3,6 +3,7 @@ package br.com.fiap.postech.soat16.billing.payment.adapter.in.messaging;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -21,10 +22,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.com.fiap.postech.soat16.billing.estimate.adapter.out.messaging.OutboxPublisher;
 import br.com.fiap.postech.soat16.billing.payment.adapter.out.messaging.ChargeEmailWorker;
+import br.com.fiap.postech.soat16.billing.payment.adapter.out.payment.PaymentGatewayWorker;
 import br.com.fiap.postech.soat16.billing.payment.application.PaymentService;
 import br.com.fiap.postech.soat16.billing.payment.application.command.PendingChargeCommand;
-import br.com.fiap.postech.soat16.billing.payment.application.port.out.PaymentGatewayPort;
-import br.com.fiap.postech.soat16.billing.payment.domain.model.PaymentOutcome;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.LocalStackEventResource;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.PostgresTestResource;
 
@@ -57,7 +57,7 @@ class PaymentWorkflowIT {
     @Inject ExecutionCompletedDecoder decoder;
     @Inject ExecutionCompletedSqsConsumer consumer;
     @Inject OutboxPublisher publisher;
-    @Inject PaymentGatewayPort gateway;
+    @Inject PaymentGatewayWorker gatewayWorker;
     @Inject ChargeEmailWorker chargeEmailWorker;
     @Inject MockMailbox mailbox;
 
@@ -86,7 +86,12 @@ class PaymentWorkflowIT {
         var command = decoder.decode(payload, "00-test-trace");
         publishExecutionEvent(payload, executionEventId, workOrderId);
         await(consumer::pollOnce);
+        assertFalse(await(() -> consumer.processEvent(payload, "00-test-trace")));
         assertFalse(await(() -> payments.processExecutionCompleted(command)));
+        assertThrows(IllegalStateException.class, () -> await(() ->
+                consumer.processEvent("{\"type\":\"work-order.opened\"}", "00-test-trace")));
+        assertThrows(IllegalStateException.class, () -> await(() -> consumer.processEvent("not-json", null)));
+        await(consumer::scheduledPoll);
 
         PendingChargeCommand charge = await(() -> payments.findCustomerCharge(workOrderId, customerId));
         assertNotNull(charge);
@@ -110,11 +115,7 @@ class PaymentWorkflowIT {
         assertEquals(estimateId.toString(), issued.path("data").path("estimateId").asText());
         assertEquals(charge.id().toString(), issued.path("data").path("chargeId").asText());
 
-        var pending = await(() -> payments.leasePending(10)).getFirst();
-        assertEquals(PaymentOutcome.APPROVED, gateway.charge(pending.id(), pending.workOrderId(),
-                pending.amount(), pending.currency(), pending.idempotencyKey()).await().indefinitely());
-        await(() -> payments.recordOutcome(pending.id(), PaymentOutcome.APPROVED, pending.traceparent()));
-        await(() -> payments.recordOutcome(pending.id(), PaymentOutcome.APPROVED, pending.traceparent()));
+        await(gatewayWorker::processNextBatch);
 
         assertTrue(await(publisher::publishNext));
         JsonNode confirmed = receiveEvent("payment.confirmed");

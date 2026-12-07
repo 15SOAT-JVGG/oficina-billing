@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,20 @@ public class SqsQueuePoller {
                                             .receiptHandle(message.receiptHandle()).build())))
                             .replaceWithVoid();
                 });
+    }
+
+    public Uni<Void> pollConfigured(Optional<String> queueUrl, BiFunction<String, String, Uni<?>> handler) {
+        if (queueUrl.filter(value -> !value.isBlank()).isEmpty()) {
+            return Uni.createFrom().voidItem();
+        }
+        return poll(queueUrl.orElseThrow(), handler);
+    }
+
+    public Uni<Void> scheduledPoll(Optional<String> queueUrl, BiFunction<String, String, Uni<?>> handler,
+            String failureMessage) {
+        return pollConfigured(queueUrl, handler)
+                .onFailure().invoke(error -> Log.error(failureMessage, error))
+                .onFailure().recoverWithNull().replaceWithVoid();
     }
 
     private synchronized SqsAsyncClient client() {

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +30,33 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
 
 @DisplayName("SqsQueuePoller — confirmação após processamento")
 class SqsQueuePollerTest {
+    @Test
+    @DisplayName("ignora filas não configuradas sem criar cliente SQS")
+    void skipsUnconfiguredQueue() {
+        var poller = new SqsQueuePoller();
+        await(() -> poller.pollConfigured(Optional.empty(), (body, traceparent) -> {
+            throw new AssertionError("Handler não deveria receber mensagem");
+        }));
+        await(() -> poller.scheduledPoll(Optional.of(" "), (body, traceparent) -> {
+            throw new AssertionError("Handler não deveria receber mensagem");
+        }, "SQS test failure"));
+    }
+
+    @Test
+    @DisplayName("scheduled polling logs and recovers transport failures")
+    void recoversScheduledPollFailure() {
+        var poller = new SqsQueuePoller();
+        var client = mock(SqsAsyncClient.class);
+        poller.client = client;
+        when(client.receiveMessage(any(ReceiveMessageRequest.class)))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")));
+
+        await(() -> poller.scheduledPoll(Optional.of("queue"), (body, traceparent) -> Uni.createFrom().voidItem(),
+                "SQS test failure"));
+
+        verify(client, never()).deleteMessage(any(DeleteMessageRequest.class));
+    }
+
     @Test
     @DisplayName("apaga a mensagem após handler bem sucedido e propaga traceparent")
     void deletesOnlyAfterSuccessfulHandler() {

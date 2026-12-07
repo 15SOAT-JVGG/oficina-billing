@@ -1,7 +1,5 @@
 package br.com.fiap.postech.soat16.billing.payment.adapter.out.messaging;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +17,7 @@ import com.networknt.schema.SchemaValidatorsConfig;
 import com.networknt.schema.SpecVersion;
 
 import br.com.fiap.postech.soat16.billing.payment.application.command.PendingChargeCommand;
+import br.com.fiap.postech.soat16.billing.shared.adapter.JsonSchemaResourceLoader;
 
 @ApplicationScoped
 public class PaymentEventEncoder {
@@ -68,13 +67,6 @@ public class PaymentEventEncoder {
     }
 
     private JsonSchema load(JsonSchemaFactory factory, SchemaValidatorsConfig config, String name) {
-        try (InputStream input = getClass().getResourceAsStream("/events/v1/%s.schema.json".formatted(name))) {
-            if (input == null) {
-                throw new IllegalStateException("Missing payment schema: " + name);
-            }
-            return factory.getSchema(input, config);
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to load payment schema: " + name, exception);
-        }
+        return JsonSchemaResourceLoader.load(getClass(), factory, config, name, "payment");
     }
 }

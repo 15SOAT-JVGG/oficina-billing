@@ -18,6 +18,10 @@ public class PaymentGatewayWorker {
 
     @Scheduled(every = "${app.payment.poll-interval:2s}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     Uni<Void> scheduledPoll() {
+        return processNextBatch();
+    }
+
+    public Uni<Void> processNextBatch() {
         return payments.leasePending(10).flatMap(charges -> Uni.join().all(charges.stream().map(charge ->
                 gateway.charge(charge.id(), charge.workOrderId(), charge.amount(), charge.currency(),
                         charge.idempotencyKey())

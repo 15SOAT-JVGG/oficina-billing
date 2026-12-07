@@ -1,5 +1,6 @@
 package br.com.fiap.postech.soat16.billing.payment.application;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
@@ -16,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.fiap.postech.soat16.billing.payment.application.command.ExecutionCompletedCommand;
+import br.com.fiap.postech.soat16.billing.payment.application.command.PendingChargeCommand;
 import br.com.fiap.postech.soat16.billing.payment.application.port.out.ChargePersistencePort;
 import br.com.fiap.postech.soat16.billing.payment.application.port.out.PaymentInboxPort;
 import br.com.fiap.postech.soat16.billing.payment.domain.model.PaymentOutcome;
@@ -61,6 +63,24 @@ class PaymentServiceTest {
                 .await().indefinitely();
 
         verify(charges).recordOutcome(chargeId, PaymentOutcome.APPROVED, "trace");
+    }
+
+    @Test
+    @DisplayName("delega a consulta e o lease de cobranças pendentes")
+    void delegatesPendingChargeQueries() {
+        var charge = new PendingChargeCommand(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                "customer@example.invalid", UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("15.00"), "BRL",
+                OffsetDateTime.now(), UUID.randomUUID(), UUID.randomUUID(), "idempotency", "trace");
+        when(charges.leasePending(4)).thenReturn(Uni.createFrom().item(java.util.List.of(charge)));
+        when(charges.findCustomerCharge(charge.workOrderId(), charge.customerId()))
+                .thenReturn(Uni.createFrom().item(charge));
+
+        var service = new PaymentService(inbox, charges);
+
+        assertEquals(java.util.List.of(charge), service.leasePending(4).await().indefinitely());
+        assertEquals(charge, service.findCustomerCharge(charge.workOrderId(), charge.customerId()).await().indefinitely());
+        verify(charges).leasePending(4);
+        verify(charges).findCustomerCharge(charge.workOrderId(), charge.customerId());
     }
 
     private ExecutionCompletedCommand command() {
