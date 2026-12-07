@@ -73,8 +73,11 @@ quando o NLB tem listener e target saudável. Depois chama a reconciliação do 
 `GET /admin/services` com um token ADMIN emitido pelo OS. O rollback manual recebe um SHA que já
 existe no ECR; não reconstrói uma imagem antiga.
 
-Cada GitHub Environment (`homolog` e `production`) precisa ter `KUBE_CONFIG_B64`, as credenciais
-AWS correspondentes ao ambiente e `JWT_PUBLIC_KEY_B64` do OS. Billing também precisa das
+Cada GitHub Environment (`homolog` e `production`) precisa ter `KUBE_CONFIG_B64` e
+`JWT_PUBLIC_KEY_B64` do OS. Para homolog, use os secrets
+`HOMOLOG_AWS_ACCESS_KEY_ID`, `HOMOLOG_AWS_SECRET_ACCESS_KEY` e `HOMOLOG_AWS_SESSION_TOKEN`; para
+production, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` e `AWS_SESSION_TOKEN`. Cadastre-os no
+Environment deste repositório, sem ampliar o escopo dos secrets da Organization. Billing também precisa das
 variables `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `APP_EVENTS_AWS_SQS_QUEUE_URL`,
 `APP_EVENTS_AWS_SNS_TOPIC_ARN` e `APP_PAYMENT_SQS_QUEUE_URL`; secrets `POSTGRES_USERNAME`,
 `POSTGRES_PASSWORD` e `ESTIMATE_DECISION_TOKEN_SECRET`. `JWT_ISSUER` deve ser o mesmo usado pelo
