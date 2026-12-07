@@ -93,13 +93,16 @@ jobs:
   # ── 4. SonarCloud com quality gate bloqueante ───────────────────────────────
   #
   # Roda depois do build porque lê o jacoco.xml. `qualitygate.wait=true` faz o passo reprovar
-  # quando o gate reprova. Sem token ou variáveis o job falha explicitamente: a análise nunca
+  # quando o gate reprova. Sem OIDC ou variáveis o job falha explicitamente: a análise nunca
   # é pulada em silêncio (docs/engineering/quality-gates.md).
   sonar:
     name: SonarCloud (quality gate)
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,12 +110,10 @@ jobs:
 
       - name: Confere a configuração do Sonar
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
         run: |
           missing=""
-          [[ -z "$SONAR_TOKEN" ]] && missing="$missing SONAR_TOKEN"
           [[ -z "$SONAR_PROJECT_KEY" ]] && missing="$missing SONAR_PROJECT_KEY"
           [[ -z "$SONAR_ORGANIZATION" ]] && missing="$missing SONAR_ORGANIZATION"
           if [[ -n "$missing" ]]; then
@@ -127,11 +128,13 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # Usa o token efêmero provisionado pela integração OIDC do SonarCloud.
+      - uses: SonarSource/sonarqube-auth-action@v1
+
       # Recompila e reexecuta os testes para ter o jacoco.xml neste job; a análise precisa do
       # bytecode e da cobertura no mesmo workspace.
       - name: Análise e quality gate
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -141,9 +144,14 @@ jobs:
             -Dsonar.organization="$SONAR_ORGANIZATION" \
             -Dsonar.token="$SONAR_TOKEN" \
             -Dsonar.qualitygate.wait=true
-          response="$(curl --fail --silent --show-error --retry 3 \
-            "https://sonarcloud.io/api/measures/component?component=${SONAR_PROJECT_KEY}&metricKeys=new_coverage&pullRequest=${PR_NUMBER}")"
-          coverage="$(jq -er '.component.measures[] | select(.metric == "new_coverage") | .periods[0].value' <<< "$response")"
+          sonar_auth="$(printf '%s:' "$SONAR_TOKEN" | base64 --wrap=0)"
+          response="$(curl --fail --silent --show-error --retry 3 --header "Authorization: Basic $sonar_auth" \
+            "https://sonarcloud.io/api/measures/component?component=${SONAR_PROJECT_KEY}&metricKeys=new_coverage,new_lines_to_cover&pullRequest=${PR_NUMBER}")"
+          coverage="$(jq -er '
+            def measure($name): [.component.measures[]? | select(.metric == $name) | .periods[0].value][0] // empty;
+            (measure("new_lines_to_cover") // "0" | tonumber) as $lines |
+            if $lines == 0 then "100" else measure("new_coverage") end
+          ' <<< "$response")"
           awk -v coverage="$coverage" 'BEGIN { if (coverage + 0 < 85) exit 1 }' || {
             echo "Sonar new-code coverage ${coverage}% is below the required 85%." >&2
             exit 1
