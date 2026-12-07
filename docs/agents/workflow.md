@@ -173,8 +173,9 @@ Uma tarefa executada por agente está pronta quando **todas** as linhas abaixo s
 
 - **Sem Docker:** `*IT` não rodam; `./mvnw verify` falha no Failsafe ou, com `-DskipITs`, no gate de
   cobertura. Registrar e deixar o CI provar.
-- **SonarCloud não configurado:** enquanto a organização/projeto e `SONAR_TOKEN` não existirem, o job
-  `sonar` falha por configuração ausente — isso é correto (gate não pulado), mas precisa constar.
+- **SonarCloud não configurado:** enquanto a organização/projeto ou a confiança OIDC do repositório
+  não existirem, o job `sonar` falha por configuração ausente — isso é correto (gate não pulado),
+  mas precisa constar.
 - **Rede corporativa com interceptação TLS:** o Maven pode falhar ao baixar dependências com
   `PKIX path building failed`; use um truststore temporário fora do repositório
   (`MAVEN_OPTS=-Djavax.net.ssl.trustStore=...`). Nunca versione truststore nem desative validação TLS

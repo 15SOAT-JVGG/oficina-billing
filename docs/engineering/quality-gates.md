@@ -69,13 +69,14 @@ em `verify`) executem depois do `failsafe:verify` e vejam a cobertura dos `*IT`.
 ./mvnw --batch-mode sonar:sonar \
   -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
   -Dsonar.organization="$SONAR_ORGANIZATION" \
-  -Dsonar.token="$SONAR_TOKEN" \
   -Dsonar.qualitygate.wait=true
 ```
 
 `qualitygate.wait=true` faz o passo falhar quando o gate reprova; é isso que o torna bloqueante.
-`SONAR_TOKEN` é secret; `SONAR_PROJECT_KEY` e `SONAR_ORGANIZATION` são variáveis do repositório. O
-job **falha explicitamente** se algum dos três estiver ausente — nunca pula a análise em silêncio.
+O CI obtém um token efêmero pela ação `SonarSource/sonarqube-auth-action@v1` via OIDC; o job tem
+permissão `id-token: write`. `SONAR_PROJECT_KEY` e `SONAR_ORGANIZATION` são variáveis do
+repositório. O job **falha explicitamente** se alguma variável ou a autenticação OIDC estiver
+ausente — nunca pula a análise em silêncio.
 
 **[OBRIGATÓRIO]** Única supressão herdada: `java:S110` em `**/*Exception.java` (uma exceção de
 domínio herda quatro níveis do JDK antes da hierarquia própria). Qualquer outra supressão é
