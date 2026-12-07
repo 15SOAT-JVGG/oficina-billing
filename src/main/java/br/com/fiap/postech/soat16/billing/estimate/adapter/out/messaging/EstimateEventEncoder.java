@@ -1,7 +1,5 @@
 package br.com.fiap.postech.soat16.billing.estimate.adapter.out.messaging;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.Instant;
 
 import jakarta.annotation.PostConstruct;
@@ -20,6 +18,7 @@ import br.com.fiap.postech.soat16.billing.estimate.application.command.EstimateC
 import br.com.fiap.postech.soat16.billing.estimate.domain.model.Estimate;
 import br.com.fiap.postech.soat16.billing.estimate.domain.model.EstimateItem;
 import br.com.fiap.postech.soat16.billing.estimate.domain.model.EstimateItemType;
+import br.com.fiap.postech.soat16.billing.shared.adapter.JsonSchemaResourceLoader;
 
 @ApplicationScoped
 public class EstimateEventEncoder {
@@ -39,10 +38,10 @@ public class EstimateEventEncoder {
         var config = new SchemaValidatorsConfig();
         config.setFormatAssertionsEnabled(true);
         var factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
-        createdSchema = load(factory, config, "estimate-created");
-        failedSchema = load(factory, config, "estimate-creation-failed");
-        cancelledSchema = load(factory, config, "estimate-cancelled");
-        partCreatedSchema = load(factory, config, "part-created");
+        createdSchema = JsonSchemaResourceLoader.load(getClass(), factory, config, "estimate-created", "event");
+        failedSchema = JsonSchemaResourceLoader.load(getClass(), factory, config, "estimate-creation-failed", "event");
+        cancelledSchema = JsonSchemaResourceLoader.load(getClass(), factory, config, "estimate-cancelled", "event");
+        partCreatedSchema = JsonSchemaResourceLoader.load(getClass(), factory, config, "part-created", "event");
     }
 
     public String encodeCreated(Estimate estimate, java.util.UUID eventId) {
@@ -125,14 +124,4 @@ public class EstimateEventEncoder {
         }
     }
 
-    private JsonSchema load(JsonSchemaFactory factory, SchemaValidatorsConfig config, String name) {
-        try (InputStream input = getClass().getResourceAsStream("/events/v1/%s.schema.json".formatted(name))) {
-            if (input == null) {
-                throw new IllegalStateException("Missing event schema: " + name);
-            }
-            return factory.getSchema(input, config);
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to load event schema: " + name, exception);
-        }
-    }
 }

@@ -1,4 +1,4 @@
-# Contratos provisórios de eventos da integração (issue #109)
+# Contratos de eventos da integração (issues #109 e #114)
 
 Os schemas e exemplos v1 estão copiados como documentação e recursos de execução nos dois serviços.
 A Oficina publica `work-order.opened` na outbox e consome os resultados; o Billing consome abertura,
@@ -14,6 +14,10 @@ representam eventos reais.
 | `estimate-created` | Billing | OS |
 | `estimate-creation-failed` | Billing | OS |
 | `estimate-expired` | Billing | Execution |
+| `execution-completed` | Execution | Billing |
+| `billing-charge-issued` | Billing | OS |
+| `payment-confirmed` | Billing | OS |
+| `payment-declined` | Billing | OS (informativo) |
 
 O envelope segue a spec #106; `traceparent` é atributo da mensagem, não campo JSON. SNS/SQS FIFO
 agrupa por `workOrderId` e deduplica por `eventId`; a inbox persistida continua necessária. A abertura
@@ -47,5 +51,17 @@ the signed token.
 those identifiers; its FIFO message group is `partId`. This is the documented catalog exception
 for the envelope's `workOrderId` convention. `traceparent` remains a separate SNS/SQS message
 attribute.
+
+## Charge choreography (v1)
+
+Billing consumes `execution.completed` using the shared full envelope and deduplicates by `eventId`.
+It creates at most one charge per work order, inserts the charge and `billing.charge-issued` outbox
+record in the same PostgreSQL transaction, then calls the payment gateway worker with the work order
+as its idempotency key. If `finalAmount` is absent, the approved estimate total is used. The currency
+is BRL. The email is queued in a durable outbox. Only a successful gateway approval emits
+`payment.confirmed`; decline emits `payment.declined`, and timeout/absence of a response emits no
+payment decision event. Both charge events carry `estimateId` so OS can validate the projection.
+The fake adapter is configurable with `APP_PAYMENT_FAKE_OUTCOME=APPROVED|DECLINED|TIMEOUT` and
+`APP_PAYMENT_FAKE_DELAY=...`; Mercado Pago is kept for issue #115.
 
 The periodic Billing expiration worker selects due `WAITING_APPROVAL` estimates, changes each to `EXPIRED`, and writes one `estimate.expired` event in the same transaction. Its `causationId` is the `estimate.sent-to-customer` event ID. Execution consumes that event to release reserved parts and publishes `parts.released` with reason `ESTIMATE_EXPIRED`; the OS cancels only after that confirmation.

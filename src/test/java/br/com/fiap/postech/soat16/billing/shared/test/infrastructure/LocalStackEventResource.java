@@ -38,11 +38,14 @@ public class LocalStackEventResource implements QuarkusTestResourceLifecycleMana
             String executionTopicArn = createTopic(sns, "execution-events.fifo");
             String billingQueueUrl = createQueue(sqs, "billing-events.fifo");
             String osQueueUrl = createQueue(sqs, "os-events.fifo");
+            String billingPaymentQueueUrl = createQueue(sqs, "billing-payment-events.fifo");
             subscribe(sns, sqs, osTopicArn, billingQueueUrl, "[\"work-order.opened\"]");
             subscribe(sns, sqs, executionTopicArn, billingQueueUrl,
                     "[\"parts.reserved\",\"parts.reservation-failed\"]");
+            subscribe(sns, sqs, executionTopicArn, billingPaymentQueueUrl, "[\"execution.completed\"]");
             subscribe(sns, sqs, billingTopicArn, osQueueUrl,
-                    "[\"estimate.created\",\"estimate.creation-failed\",\"estimate.cancelled\"]");
+                    "[\"estimate.created\",\"estimate.creation-failed\",\"estimate.cancelled\","
+                            + "\"billing.charge-issued\",\"payment.confirmed\",\"payment.declined\"]");
             return Map.ofEntries(
                     Map.entry("quarkus.scheduler.enabled", "false"),
                     Map.entry("app.events.aws.region", REGION),
@@ -53,7 +56,11 @@ public class LocalStackEventResource implements QuarkusTestResourceLifecycleMana
                     Map.entry("app.events.aws.sns-topic-arn", billingTopicArn),
                     Map.entry("app.events.aws.poll-interval", "24h"),
                     Map.entry("app.events.aws.outbox-interval", "24h"),
+                    Map.entry("app.payment.poll-interval", "24h"),
+                    Map.entry("app.payment.fake.outcome", "APPROVED"),
+                    Map.entry("app.payment.sqs-queue-url", billingPaymentQueueUrl),
                     Map.entry("test.events.os-topic-arn", osTopicArn),
+                    Map.entry("test.events.execution-topic-arn", executionTopicArn),
                     Map.entry("test.events.os-queue-url", osQueueUrl));
         }
     }

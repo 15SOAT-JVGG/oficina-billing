@@ -88,6 +88,7 @@ services:
       APP_EVENTS_AWS_ENDPOINT: http://localstack:4566
       APP_EVENTS_AWS_SQS_QUEUE_URL: http://localstack:4566/queue/us-east-1/000000000000/billing-events.fifo
       APP_EVENTS_AWS_SNS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:billing-events.fifo
+      APP_PAYMENT_SQS_QUEUE_URL: http://localstack:4566/queue/us-east-1/000000000000/billing-payment-events.fifo
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
     networks:
