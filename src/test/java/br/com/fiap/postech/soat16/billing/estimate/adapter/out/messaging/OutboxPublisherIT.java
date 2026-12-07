@@ -98,6 +98,8 @@ class OutboxPublisherIT {
 
         unavailableClient.close();
         transport.client = availableClient;
+        // Um novo worker representa o serviço após reiniciar; a outbox durável ainda contém o evento.
+        publisher = new OutboxPublisher(transport);
         assertTrue(await(() -> publisher.publishNext()));
         assertEquals(0L, pendingOutboxCount(eventId));
         assertFalse(receiveEventBody().isBlank());
