@@ -21,10 +21,13 @@ import org.junit.jupiter.api.Test;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
+import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityRequest;
+import software.amazon.awssdk.services.sqs.model.ChangeMessageVisibilityResponse;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageResponse;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
+import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
 
@@ -75,12 +78,17 @@ class SqsQueuePollerTest {
     @Test
     @DisplayName("mantém a mensagem na fila se o handler falhar")
     void doesNotDeleteWhenHandlerFails() {
-        var poller = pollerWith(message("payload", null));
+        var poller = pollerWith(message("payload", null, "3"));
+        when(poller.client.changeMessageVisibility(any(ChangeMessageVisibilityRequest.class))).thenReturn(
+                CompletableFuture.completedFuture(ChangeMessageVisibilityResponse.builder().build()));
 
         assertThrows(RuntimeException.class, () -> await(() -> poller.poll("queue",
                 (body, traceparent) -> Uni.createFrom().failure(new IllegalStateException("retry")))));
 
         verify(poller.client, never()).deleteMessage(any(DeleteMessageRequest.class));
+        var retry = org.mockito.ArgumentCaptor.forClass(ChangeMessageVisibilityRequest.class);
+        verify(poller.client).changeMessageVisibility(retry.capture());
+        assertEquals(8, retry.getValue().visibilityTimeout());
     }
 
     @Test
@@ -111,10 +119,17 @@ class SqsQueuePollerTest {
     }
 
     private Message message(String body, String traceparent) {
+        return message(body, traceparent, null);
+    }
+
+    private Message message(String body, String traceparent, String receiveCount) {
         var builder = Message.builder().body(body).receiptHandle("receipt");
         if (traceparent != null) {
             builder.messageAttributes(java.util.Map.of("traceparent", MessageAttributeValue.builder()
                     .dataType("String").stringValue(traceparent).build()));
+        }
+        if (receiveCount != null) {
+            builder.attributes(java.util.Map.of(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT, receiveCount));
         }
         return builder.build();
     }
