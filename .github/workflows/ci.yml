@@ -144,7 +144,8 @@ jobs:
             -Dsonar.organization="$SONAR_ORGANIZATION" \
             -Dsonar.token="$SONAR_TOKEN" \
             -Dsonar.qualitygate.wait=true
-          response="$(curl --fail --silent --show-error --retry 3 --user "$SONAR_TOKEN:" \
+          sonar_auth="$(printf '%s:' "$SONAR_TOKEN" | base64 --wrap=0)"
+          response="$(curl --fail --silent --show-error --retry 3 --header "Authorization: Basic $sonar_auth" \
             "https://sonarcloud.io/api/measures/component?component=${SONAR_PROJECT_KEY}&metricKeys=new_coverage&pullRequest=${PR_NUMBER}")"
           coverage="$(jq -er '.component.measures[] | select(.metric == "new_coverage") | .periods[0].value' <<< "$response")"
           awk -v coverage="$coverage" 'BEGIN { if (coverage + 0 < 85) exit 1 }' || {
