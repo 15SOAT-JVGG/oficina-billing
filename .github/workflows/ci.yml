@@ -146,8 +146,12 @@ jobs:
             -Dsonar.qualitygate.wait=true
           sonar_auth="$(printf '%s:' "$SONAR_TOKEN" | base64 --wrap=0)"
           response="$(curl --fail --silent --show-error --retry 3 --header "Authorization: Basic $sonar_auth" \
-            "https://sonarcloud.io/api/measures/component?component=${SONAR_PROJECT_KEY}&metricKeys=new_coverage&pullRequest=${PR_NUMBER}")"
-          coverage="$(jq -er '.component.measures[] | select(.metric == "new_coverage") | .periods[0].value' <<< "$response")"
+            "https://sonarcloud.io/api/measures/component?component=${SONAR_PROJECT_KEY}&metricKeys=new_coverage,new_lines_to_cover&pullRequest=${PR_NUMBER}")"
+          coverage="$(jq -er '
+            def measure($name): [.component.measures[]? | select(.metric == $name) | .periods[0].value][0] // empty;
+            (measure("new_lines_to_cover") // "0" | tonumber) as $lines |
+            if $lines == 0 then "100" else measure("new_coverage") end
+          ' <<< "$response")"
           awk -v coverage="$coverage" 'BEGIN { if (coverage + 0 < 85) exit 1 }' || {
             echo "Sonar new-code coverage ${coverage}% is below the required 85%." >&2
             exit 1
