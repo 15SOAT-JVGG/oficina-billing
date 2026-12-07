@@ -93,9 +93,6 @@ jobs:
       NAMESPACE: ${{ github.ref_name }}
       ECR_REPOSITORY_URL: ${{ needs.image.outputs.repository_url }}
       TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
-      POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
-      POSTGRES_PORT: ${{ vars.POSTGRES_PORT || '5432' }}
-      POSTGRES_DB: ${{ vars.POSTGRES_DB || 'oficina_billing' }}
       JWT_ISSUER: ${{ vars.JWT_ISSUER || 'oficina-api' }}
       ESTIMATE_DECISION_BASE_URL: ${{ vars.ESTIMATE_DECISION_BASE_URL }}
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
@@ -124,11 +121,12 @@ jobs:
           file="$RUNNER_TEMP/kubeconfig"
           (umask 077 && base64 --decode <<< "$KUBE_CONFIG_B64" > "$file")
           echo "KUBECONFIG=$file" >> "$GITHUB_ENV"
+      - name: Load Billing PostgreSQL settings from infrastructure contract
+        run: bash infra/scripts/load-database-contract.sh
       - id: deploy
         name: Configure runtime and roll out only oficina-billing
         env:
-          POSTGRES_USERNAME: ${{ secrets.POSTGRES_USERNAME }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_PASSWORD: ${{ secrets.BILLING_DB_PASSWORD || secrets.POSTGRES_PASSWORD }}
           ESTIMATE_DECISION_TOKEN_SECRET: ${{ secrets.ESTIMATE_DECISION_TOKEN_SECRET }}
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}

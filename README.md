@@ -77,15 +77,24 @@ Cada GitHub Environment (`homolog` e `production`) precisa ter `KUBE_CONFIG_B64`
 `JWT_PUBLIC_KEY_B64` do OS. Para homolog, use os secrets
 `HOMOLOG_AWS_ACCESS_KEY_ID`, `HOMOLOG_AWS_SECRET_ACCESS_KEY` e `HOMOLOG_AWS_SESSION_TOKEN`; para
 production, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` e `AWS_SESSION_TOKEN`. Cadastre-os no
-Environment deste repositório, sem ampliar o escopo dos secrets da Organization. Billing também precisa das
-variables `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `APP_EVENTS_AWS_SQS_QUEUE_URL`,
-`APP_EVENTS_AWS_SNS_TOPIC_ARN` e `APP_PAYMENT_SQS_QUEUE_URL`; secrets `POSTGRES_USERNAME`,
-`POSTGRES_PASSWORD` e `ESTIMATE_DECISION_TOKEN_SECRET`. `JWT_ISSUER` deve ser o mesmo usado pelo
+Environment deste repositório, sem ampliar o escopo dos secrets da Organization. O workflow carrega
+`POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` e `POSTGRES_USERNAME` do contrato não sensível
+`s3://$TF_STATE_BUCKET/oficina/config/v1/<ambiente>/billing-database.json`, publicado após o apply do
+`oficina-infra-db`. Configure `BILLING_DB_PASSWORD` como secret e use o mesmo valor em `oficina-infra-db`;
+`POSTGRES_PASSWORD` é aceito como fallback temporário. Configure também as variables
+`APP_EVENTS_AWS_SQS_QUEUE_URL`, `APP_EVENTS_AWS_SNS_TOPIC_ARN` e `APP_PAYMENT_SQS_QUEUE_URL`, e a secret
+`ESTIMATE_DECISION_TOKEN_SECRET`. `JWT_ISSUER` deve ser o mesmo usado pelo
 OS e pela Lambda; `ESTIMATE_DECISION_BASE_URL` deve ser o endpoint público do Gateway para o
 link assinado de decisão. `TF_STATE_BUCKET` e `AWS_REGION` são variables compartilhadas. SMTP é opcional
 com `SMTP_MOCK=true`; para envio real configure `SMTP_HOST`, `SMTP_FROM` e os secrets
 `SMTP_USERNAME`/`SMTP_PASSWORD`.
 
-O endereço e credenciais do banco devem apontar apenas para o banco isolado do Billing. As
-variables de banco/eventos dependem do provisionamento das issues #9 e #52; sem elas, o deploy
-falha antes de aplicar os manifests. Este workflow prepara o caminho, mas não provisiona AWS.
+O deploy precisa de `s3:GetObject` no contrato do ambiente e falha antes de aplicar manifests se ele
+estiver ausente ou pertencer a outro ambiente. O Flyway já cria o schema `oficina_billing` e suas
+tabelas na inicialização; não foi necessária uma migration nova para trocar de endpoint, database ou
+credencial. Em local, o Compose continua configurando o Postgres e executa as migrations existentes
+sem acesso AWS.
+
+O endereço e credenciais apontam para o banco dedicado do Billing. O contrato depende do provisionamento
+e apply da issue #9; conectividade do cluster e recursos de eventos ainda dependem das issues #51/#52.
+Este workflow prepara o caminho, mas não provisiona nem aplica AWS.
