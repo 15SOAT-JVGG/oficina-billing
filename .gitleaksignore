@@ -1,4 +1,6 @@
 # Achados conhecidos e verificados que o Gitleaks continua encontrando porque varre o
 # histórico. Só entra aqui o que foi auditado; um achado novo tem de reprovar a execução.
 #
-# Vazio: este repositório nasceu sem chave versionada (docs/engineering/security.md).
+# False positive histórico verificado: o token SonarCloud é injetado em runtime; o curl
+# --user não continha valor literal e foi removido na revisão seguinte.
+26d81be219441f15b057b0dbb2113ff4a9232157:.github/workflows/ci.yml:curl-auth-user:147
