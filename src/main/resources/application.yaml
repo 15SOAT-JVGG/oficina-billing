@@ -154,11 +154,21 @@ app:
       poll-interval: ${APP_EVENTS_AWS_SQS_POLL_INTERVAL:2s}
       outbox-interval: ${APP_EVENTS_AWS_OUTBOX_INTERVAL:2s}
       # Na AWS, sem credenciais explícitas, os SDKs usam a cadeia padrão (incluindo role da task).
+  payment:
+    poll-interval: ${APP_PAYMENT_POLL_INTERVAL:2s}
+    sqs-queue-url: ${APP_PAYMENT_SQS_QUEUE_URL:}
+    fake:
+      outcome: ${APP_PAYMENT_FAKE_OUTCOME:PENDING}
+      delay: ${APP_PAYMENT_FAKE_DELAY:0s}
 
 # ── Perfil de teste ─────────────────────────────────────────────────────────--
 # Só o formato do log muda. Banco, schema e chaves vêm dos QuarkusTestResource; o Flyway migra o
 # container e o Hibernate continua em validate.
 "%test":
+  app:
+    payment:
+      fake:
+        outcome: ${APP_PAYMENT_FAKE_OUTCOME:PENDING}
   quarkus:
     log:
       console:

@@ -61,6 +61,16 @@ _Avoid_: item de OS, produto precificado
 Escolha única do cliente ou operador para aprovar ou rejeitar o orçamento após a notificação enviada.
 _Avoid_: aceite, confirmação
 
+**Cobrança** (`PaymentCharge`):
+Registro único do valor final de uma Ordem de Serviço, criado após a conclusão da execução. A tentativa
+de pagamento fica pendente até uma confirmação positiva do gateway.
+_Avoid_: fatura, invoice
+
+**Pagamento confirmado** (`payment.confirmed`):
+Evento publicado pelo Billing somente após uma aprovação explícita do gateway; a OS usa esse evento para
+liberar a entrega.
+_Avoid_: retorno do navegador, pagamento iniciado
+
 **Token de decisão** (`EstimateDecisionToken`):
 UUID aleatório e ação assinados com chave HMAC dedicada ao Billing; tem validade de sete dias e pode
 ser consumido uma única vez.

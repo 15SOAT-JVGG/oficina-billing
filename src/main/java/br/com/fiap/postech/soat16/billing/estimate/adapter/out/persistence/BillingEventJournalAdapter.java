@@ -10,6 +10,7 @@ import br.com.fiap.postech.soat16.billing.estimate.application.command.EstimateC
 import br.com.fiap.postech.soat16.billing.estimate.application.port.out.EventInboxPort;
 import br.com.fiap.postech.soat16.billing.estimate.application.port.out.EventOutboxPort;
 import br.com.fiap.postech.soat16.billing.estimate.domain.model.Estimate;
+import br.com.fiap.postech.soat16.billing.payment.application.port.out.PaymentInboxPort;
 
 import io.quarkus.hibernate.reactive.panache.Panache;
 import io.smallrye.mutiny.Uni;
@@ -17,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 
 @ApplicationScoped
 @RequiredArgsConstructor
-public class BillingEventJournalAdapter implements EventInboxPort, EventOutboxPort, PartCreatedEventPort {
+public class BillingEventJournalAdapter implements EventInboxPort, PaymentInboxPort, EventOutboxPort, PartCreatedEventPort {
 
     private final EstimateEventEncoder encoder;
 
