@@ -21,6 +21,20 @@ concurrency:
 
 jobs:
 
+  # Contrato JSON que conecta o state do RDS do Billing ao runtime sem publicar segredos.
+  database_contract:
+    name: Database contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifica sintaxe e leitura do contrato sem AWS
+        run: |
+          for script in infra/scripts/load-database-contract.sh infra/scripts/test-load-database-contract.sh infra/scripts/deploy-service.sh; do
+            bash -n "$script"
+          done
+          bash infra/scripts/test-load-database-contract.sh
+
   # ── 1. Detecção de secrets no histórico do repositório ──────────────────────
   #
   # O valor está em varrer o histórico, onde um segredo removido continua recuperável; por
@@ -64,7 +78,7 @@ jobs:
   # Docker do runner), Spotless, Checkstyle, PMD/CPD, SpotBugs e o mínimo do JaCoCo.
   build:
     name: Build & Tests (Quarkus JVM)
-    needs: [secrets_gitleaks, sast_semgrep]
+    needs: [secrets_gitleaks, sast_semgrep, database_contract]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

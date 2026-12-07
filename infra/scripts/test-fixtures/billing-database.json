@@ -1,0 +1,10 @@
+{
+  "contract_version": 1,
+  "environment": "homolog",
+  "postgres": {
+    "host": "billing.example.invalid",
+    "port": 5432,
+    "database": "oficina_billing",
+    "username": "billing_admin"
+  }
+}
