@@ -3,3 +3,6 @@
 .local-jwt/
 .scratch/
 target/
+
+# Terraform working data
+terraform/.terraform/
