@@ -43,7 +43,7 @@ resource "aws_sns_topic_policy" "events" {
 }
 
 resource "aws_sqs_queue" "events_dlq" {
-  name                        = "${local.queue_name}-dlq.fifo"
+  name                        = replace(local.queue_name, ".fifo", "-dlq.fifo")
   fifo_queue                  = true
   content_based_deduplication = false
   message_retention_seconds   = 1209600
@@ -71,7 +71,7 @@ resource "aws_sqs_queue" "events" {
 }
 
 resource "aws_sqs_queue" "payment_dlq" {
-  name                        = "${local.payment_name}-dlq.fifo"
+  name                        = replace(local.payment_name, ".fifo", "-dlq.fifo")
   fifo_queue                  = true
   content_based_deduplication = false
   message_retention_seconds   = 1209600
