@@ -93,7 +93,7 @@ public class EstimateNotificationWorker {
                     .flatMap(changed -> changed == 0 ? Uni.createFrom().voidItem() : session.createNativeQuery("""
                     INSERT INTO oficina_billing.billing_event_outbox
                       (event_id, work_order_id, event_type, payload, traceparent, created_at)
-                    VALUES (:event, :work, 'estimate.sent-to-customer', CAST(:payload AS jsonb), :trace, now())
+                    VALUES (:event, :work, 'estimate.sent-to-customer', CAST(CAST(:payload AS text) AS jsonb), :trace, now())
                     """).setParameter("event", eventId).setParameter("work", j.workOrderId)
                     .setParameter("payload", payload).setParameter("trace", j.traceparent)
                     .executeUpdate().flatMap(ignored -> session.createNativeQuery("""
