@@ -62,6 +62,7 @@ is BRL. The email is queued in a durable outbox. Only a successful gateway appro
 `payment.confirmed`; decline emits `payment.declined`, and timeout/absence of a response emits no
 payment decision event. Both charge events carry `estimateId` so OS can validate the projection.
 The fake adapter is configurable with `APP_PAYMENT_FAKE_OUTCOME=APPROVED|DECLINED|TIMEOUT` and
-`APP_PAYMENT_FAKE_DELAY=...`; Mercado Pago is kept for issue #115.
+`APP_PAYMENT_FAKE_DELAY=...` in the `dev`, `test` and `local` build profiles. The Docker image uses `prod` unless
+built with `--build-arg QUARKUS_BUILD_PROFILE=local`, which is only meant for Docker Compose; Mercado Pago is kept for issue #115.
 
 The periodic Billing expiration worker selects due `WAITING_APPROVAL` estimates, changes each to `EXPIRED`, and writes one `estimate.expired` event in the same transaction. Its `causationId` is the `estimate.sent-to-customer` event ID. Execution consumes that event to release reserved parts and publishes `parts.released` with reason `ESTIMATE_EXPIRED`; the OS cancels only after that confirmation.

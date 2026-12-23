@@ -14,7 +14,7 @@ import io.smallrye.mutiny.Uni;
 
 /** Falha em modo fechado até o gateway real da issue #115 entrar no build de produção. */
 @ApplicationScoped
-@UnlessBuildProfile(anyOf = {"dev", "test"})
+@UnlessBuildProfile(anyOf = {"dev", "test", "local"})
 public class UnavailablePaymentGatewayAdapter implements PaymentGatewayPort {
     @Override
     public Uni<PaymentOutcome> charge(UUID chargeId, UUID workOrderId, BigDecimal amount,

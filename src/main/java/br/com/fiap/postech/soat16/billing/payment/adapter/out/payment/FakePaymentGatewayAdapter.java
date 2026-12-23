@@ -14,9 +14,12 @@ import br.com.fiap.postech.soat16.billing.payment.domain.model.PaymentOutcome;
 import io.quarkus.arc.profile.IfBuildProfile;
 import io.smallrye.mutiny.Uni;
 
-/** Gateway determinístico para desenvolvimento e homologação local; Mercado Pago pertence à issue #115. */
+/**
+ * Gateway determinístico para desenvolvimento, testes e Docker Compose. O perfil {@code local} só existe em
+ * imagens construídas com {@code QUARKUS_BUILD_PROFILE=local}; Mercado Pago pertence à issue #115.
+ */
 @ApplicationScoped
-@IfBuildProfile(anyOf = {"dev", "test"})
+@IfBuildProfile(anyOf = {"dev", "test", "local"})
 public class FakePaymentGatewayAdapter implements PaymentGatewayPort {
     @ConfigProperty(name = "app.payment.fake.outcome", defaultValue = "PENDING")
     String outcome;
