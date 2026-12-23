@@ -108,7 +108,7 @@ public class EstimateDecisionRepository implements EstimateDecisionPersistencePo
         return consumed.flatMap(ignored -> session.createNativeQuery("""
                 INSERT INTO oficina_billing.billing_event_outbox
                   (event_id, work_order_id, event_type, payload, created_at)
-                VALUES (:event, :work, :type, CAST(:payload AS jsonb), now())
+                VALUES (:event, :work, :type, CAST(CAST(:payload AS text) AS jsonb), now())
                 """).setParameter("event", eventId).setParameter("work", workOrderId)
                 .setParameter("type", type).setParameter("payload", json).executeUpdate().replaceWith(204));
     }

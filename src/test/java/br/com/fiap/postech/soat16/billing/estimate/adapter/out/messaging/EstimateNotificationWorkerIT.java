@@ -11,6 +11,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.DecisionTokenFailureTestResource;
+import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.OutboxEventContract;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.PostgresTestResource;
 
 import io.quarkus.hibernate.reactive.panache.Panache;
@@ -71,6 +72,7 @@ class EstimateNotificationWorkerIT {
                 + "' AND status='WAITING_APPROVAL'"));
         assertEquals(1L, scalar("SELECT count(*) FROM oficina_billing.billing_event_outbox WHERE work_order_id='"
                 + workOrderId + "' AND event_type='estimate.sent-to-customer' AND payload::text NOT LIKE '%token%'"));
+        OutboxEventContract.assertPublishable(workOrderId, "estimate.sent-to-customer");
     }
 
     private void seed(UUID estimateId, UUID workOrderId, UUID sagaId, UUID correlationId, UUID reservationEventId,
