@@ -13,7 +13,10 @@ RUN mvn dependency:go-offline -B -q
 # Copia o código-fonte e empacota. Os testes e os gates rodam no CI (./mvnw verify);
 # aqui só se produz o artefato.
 COPY src/ src/
-RUN mvn package -B -DskipTests
+# `local` liga o gateway de pagamento falso para o Docker Compose; o deploy não informa o
+# argumento e fica com `prod`.
+ARG QUARKUS_BUILD_PROFILE=prod
+RUN mvn package -B -DskipTests -Dquarkus.profile=${QUARKUS_BUILD_PROFILE}
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────────────────
 FROM registry.access.redhat.com/ubi9/openjdk-21-runtime:1.24
