@@ -107,7 +107,7 @@ O fluxo de QR já vem pronto em [`postman/`](postman/): importe a
 | Revisão do OpenAPI | [`73bc0e4`](https://github.com/mercadopago/openapi/blob/73bc0e498b966591b9d27ef1222d1fdecdbf42d7/spec3.yaml), de 04/08/2026, consultada em 26/12/2026 |
 | Produto | QR Code presencial, API de Orders (`type: "qr"`, modo `dynamic`) |
 | País | Brasil (MLB), BRL |
-| Resultado do sandbox | **Pendente**: depende do deploy em homolog (15SOAT-JVGG/oficina-app#117) e da conta de teste |
+| Resultado do sandbox | Local, 26/12/2026: order `ORDTST01MAST9RNQZE21YES3MSX67CAC` de R$ 10,00 paga pelo comprador de teste (`processed`/`accredited`); a reconciliação levou a cobrança a `PAID` e publicou `payment.confirmed`. **Pendente**: homolog, com webhook e reflexo na OS (15SOAT-JVGG/oficina-app#117) |
 
 Nessa revisão o OpenAPI descreve `/v1/orders` só para pagamento online: não traz `type: "qr"`, `config.qr`,
 `type_response.qr_data` nem `currency`. O contrato de QR seguiu a
