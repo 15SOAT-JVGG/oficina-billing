@@ -36,6 +36,8 @@ public class SqsQueuePoller {
     @ConfigProperty(name = "app.events.aws.session-token")
     Optional<String> sessionToken;
 
+    private final EventTracing tracing;
+
     volatile SqsAsyncClient client;
 
     public Uni<Void> poll(String queue, BiFunction<String, String, Uni<?>> handler) {
@@ -52,7 +54,11 @@ public class SqsQueuePoller {
                     var message = response.messages().getFirst();
                     String traceparent = Optional.ofNullable(message.messageAttributes().get("traceparent"))
                             .map(attribute -> attribute.stringValue()).orElse(null);
-                    return handler.apply(message.body(), traceparent)
+                    var span = tracing.startConsumer(message.body(), traceparent);
+                    return Uni.createFrom().deferred(() -> handler.apply(message.body(),
+                                    EventTracing.traceparent(span, traceparent)).replaceWithVoid())
+                            .onTermination().invoke((ignored, failure, cancelled) ->
+                                    tracing.end(span, message.body(), failure))
                             .chain(() -> Uni.createFrom().completionStage(() -> client().deleteMessage(
                                     DeleteMessageRequest.builder().queueUrl(queue)
                                             .receiptHandle(message.receiptHandle()).build())))

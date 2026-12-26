@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import io.opentelemetry.api.OpenTelemetry;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
@@ -36,7 +37,7 @@ class SqsQueuePollerTest {
     @Test
     @DisplayName("ignora filas não configuradas sem criar cliente SQS")
     void skipsUnconfiguredQueue() {
-        var poller = new SqsQueuePoller();
+        var poller = new SqsQueuePoller(new EventTracing(OpenTelemetry.noop()));
         await(() -> poller.pollConfigured(Optional.empty(), (body, traceparent) -> {
             throw new AssertionError("Handler não deveria receber mensagem");
         }));
@@ -48,7 +49,7 @@ class SqsQueuePollerTest {
     @Test
     @DisplayName("scheduled polling logs and recovers transport failures")
     void recoversScheduledPollFailure() {
-        var poller = new SqsQueuePoller();
+        var poller = new SqsQueuePoller(new EventTracing(OpenTelemetry.noop()));
         var client = mock(SqsAsyncClient.class);
         poller.client = client;
         when(client.receiveMessage(any(ReceiveMessageRequest.class)))
@@ -94,7 +95,7 @@ class SqsQueuePollerTest {
     @Test
     @DisplayName("não executa handler nem delete quando a fila está vazia")
     void skipsEmptyQueue() {
-        var poller = new SqsQueuePoller();
+        var poller = new SqsQueuePoller(new EventTracing(OpenTelemetry.noop()));
         var client = mock(SqsAsyncClient.class);
         poller.client = client;
         when(client.receiveMessage(any(ReceiveMessageRequest.class))).thenReturn(CompletableFuture.completedFuture(
@@ -108,7 +109,7 @@ class SqsQueuePollerTest {
     }
 
     private SqsQueuePoller pollerWith(Message message) {
-        var poller = new SqsQueuePoller();
+        var poller = new SqsQueuePoller(new EventTracing(OpenTelemetry.noop()));
         var client = mock(SqsAsyncClient.class);
         poller.client = client;
         when(client.receiveMessage(any(ReceiveMessageRequest.class))).thenReturn(CompletableFuture.completedFuture(
