@@ -56,7 +56,7 @@ class PaymentEventEncoderTest {
         PendingChargeCommand invalidCurrency = new PendingChargeCommand(charge().id(), charge().estimateId(),
                 charge().workOrderId(), charge().customerId(), charge().customerEmail(), charge().sagaId(),
                 charge().correlationId(), charge().amount(), "USD", charge().createdAt(), charge().executionEventId(),
-                charge().chargeIssuedEventId(), charge().idempotencyKey(), charge().traceparent());
+                charge().chargeIssuedEventId(), charge().idempotencyKey(), charge().traceparent(), null);
         assertThrows(IllegalStateException.class, () -> encoder.encode("payment.confirmed", eventId, invalidCurrency));
     }
 
@@ -78,6 +78,6 @@ class PaymentEventEncoderTest {
                 OffsetDateTime.parse("2026-12-06T12:00:00Z"),
                 UUID.fromString("00000000-0000-4000-8000-000000000501"),
                 UUID.fromString("00000000-0000-4000-8000-000000000114"),
-                "00000000-0000-4000-8000-000000000601", null);
+                "00000000-0000-4000-8000-000000000601", null, null);
     }
 }

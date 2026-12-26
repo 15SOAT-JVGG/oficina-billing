@@ -14,6 +14,14 @@ entrega. `ESTIMATE_DECISION_BASE_URL` define a origem pública do endpoint de de
 reais devem ser fornecidas pelo gerenciador de Secrets do ambiente. Testes usam segredo efêmero e
 mailer de teste.
 
+## Webhook do Mercado Pago (#115)
+
+`POST /v1/public/payments/mercado-pago/webhook` é `@PermitAll`: quem autentica é o `x-signature`, um
+HMAC-SHA256 de `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` com `MERCADO_PAGO_WEBHOOK_SECRET`,
+comparado em tempo constante. Sem segredo configurado tudo é recusado com `401`. O corpo não é assinado,
+por isso é ignorado; só a consulta à API decide. `MERCADO_PAGO_ACCESS_TOKEN` e o segredo chegam por Secret
+e não aparecem em log.
+
 O Billing **não autentica ninguém**. Ele valida tokens emitidos por outros (o OS Service para
 ADMIN/MECHANIC; a Lambda para o cliente) usando a chave pública RS256 do par do OS e o mesmo issuer
 (spec #106, histórias 52 e "Segurança"). Isso simplifica o monólito: não há login, hash de senha,

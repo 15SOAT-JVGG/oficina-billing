@@ -102,20 +102,21 @@ class PaymentWorkflowIT {
         assertEquals("PENDING", chargeEmailStatus(charge.id()));
 
         await(chargeEmailWorker::processNext);
+        assertEquals("PENDING", chargeEmailStatus(charge.id()), "sem QR ainda não há o que enviar");
+        await(gatewayWorker::processNextBatch);
+        await(chargeEmailWorker::processNext);
         assertEquals("SENT", chargeEmailStatus(charge.id()));
         Mail email = mailbox.getMailsSentTo("customer@example.invalid").getFirst();
         assertEquals("Cobrança da ordem de serviço", email.getSubject());
-        assertTrue(email.getText().contains("R$ 125.50 está disponível.\n"
-                + "Use o canal do cliente para acompanhar o pagamento.\n"
-                + "Identificação da cobrança: " + charge.id()));
+        assertTrue(email.getText().contains("R$ 125.50 está disponível."));
+        assertTrue(email.getText().contains("fake-qr-" + charge.id()));
+        assertTrue(email.getText().contains("Identificação da cobrança: " + charge.id()));
         assertEquals(1, email.getTo().size());
 
         assertTrue(await(publisher::publishNext));
         JsonNode issued = receiveEvent("billing.charge-issued");
         assertEquals(estimateId.toString(), issued.path("data").path("estimateId").asText());
         assertEquals(charge.id().toString(), issued.path("data").path("chargeId").asText());
-
-        await(gatewayWorker::processNextBatch);
 
         assertTrue(await(publisher::publishNext));
         JsonNode confirmed = receiveEvent("payment.confirmed");

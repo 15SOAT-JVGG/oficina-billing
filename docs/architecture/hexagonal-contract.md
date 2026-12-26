@@ -58,7 +58,7 @@ adapter.out ───────┘ (implementa port.out; pode usar domain)
 | De | Pode depender de | Não pode depender de |
 |---|---|---|
 | `domain` | o próprio `domain`, `shared.domain`, JDK | `application`, `adapter`, qualquer framework (JPA, JAX-RS, CDI, Bean Validation, Mutiny, Jackson, Quarkus, Hibernate) |
-| `application` | `domain`, `shared.domain`, `shared.application`, as próprias `port.out`, CDI (`@ApplicationScoped`, `@Inject`), Mutiny, `@WithSession`/`@WithTransaction` | `adapter`, JAX-RS, JPA/Hibernate, `PanacheRepositoryBase`, Jackson, Vert.x |
+| `application` | `domain`, `shared.domain`, `shared.application`, as próprias `port.out`, CDI (`@ApplicationScoped`, `@Inject`), Mutiny, log (`io.quarkus.logging.Log`), `@WithSession`/`@WithTransaction` | `adapter`, JAX-RS, JPA/Hibernate, `PanacheRepositoryBase`, Jackson, Vert.x |
 | `adapter.in` | `application` (service, command, result), `domain.model` apenas para enums expostos no DTO, `shared.adapter.in` | `adapter.out`, entidades JPA |
 | `adapter.out` | `application.port.out`, `domain`, `shared.adapter.out`, framework de infraestrutura | `adapter.in`, DTOs REST |
 

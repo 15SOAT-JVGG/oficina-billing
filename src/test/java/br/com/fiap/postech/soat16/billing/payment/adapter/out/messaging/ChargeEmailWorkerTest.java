@@ -27,7 +27,7 @@ class ChargeEmailWorkerTest {
     @Test
     void sendsTheClaimedChargeAndMarksOutboxSent() {
         UUID chargeId = UUID.randomUUID();
-        Object[] row = { chargeId, "customer@example.test", new BigDecimal("35.50") };
+        Object[] row = { chargeId, "customer@example.test", new BigDecimal("35.50"), "fake-qr" };
         var session = mock(Mutiny.Session.class);
         Mutiny.SelectionQuery<Object[]> select = mock(Mutiny.SelectionQuery.class);
         when(session.createNativeQuery(anyString(), eq(Object[].class))).thenReturn(select);
@@ -72,7 +72,7 @@ class ChargeEmailWorkerTest {
     @Test
     void requeuesOutboxWhenDeliveryFails() {
         UUID chargeId = UUID.randomUUID();
-        Object[] row = { chargeId, "customer@example.test", new BigDecimal("35.50") };
+        Object[] row = { chargeId, "customer@example.test", new BigDecimal("35.50"), "fake-qr" };
         var session = mock(Mutiny.Session.class);
         Mutiny.SelectionQuery<Object[]> select = mock(Mutiny.SelectionQuery.class);
         when(session.createNativeQuery(anyString(), eq(Object[].class))).thenReturn(select);

@@ -2,7 +2,7 @@
 
 Serviço que detém o catálogo de serviços e peças da oficina com os seus preços e o orçamento inicial
 com snapshot dos itens solicitados. Também envia o orçamento por e-mail e registra a decisão única do
-cliente; cobrança permanece em issue posterior.
+cliente, cobra a Ordem de Serviço concluída pelo Mercado Pago e confirma o pagamento.
 
 ## Language
 
@@ -70,6 +70,15 @@ _Avoid_: fatura, invoice
 Evento publicado pelo Billing somente após uma aprovação explícita do gateway; a OS usa esse evento para
 liberar a entrega.
 _Avoid_: retorno do navegador, pagamento iniciado
+
+**Order** (`PaymentOrder`):
+Pedido de pagamento que o Mercado Pago mantém para uma cobrança, com o QR que o cliente lê. Se expira sem
+pagamento, a cobrança continua pendente e ganha outra order.
+_Avoid_: ordem, Ordem de Serviço, pedido
+
+**Reconciliação**:
+Consulta periódica à order de cada cobrança pendente, para reconhecer o pagamento mesmo sem notificação.
+_Avoid_: polling, sincronização
 
 **Token de decisão** (`EstimateDecisionToken`):
 UUID aleatório e ação assinados com chave HMAC dedicada ao Billing; tem validade de sete dias e pode

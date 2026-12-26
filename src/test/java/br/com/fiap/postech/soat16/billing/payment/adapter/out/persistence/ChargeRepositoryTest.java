@@ -43,6 +43,7 @@ class ChargeRepositoryTest {
             assertEquals(chargeId, result.id());
             assertEquals("customer@example.test", result.customerEmail());
             assertEquals("trace", result.traceparent());
+            assertEquals("order-id", result.gatewayOrderId());
             when(query.getResultList()).thenReturn(Uni.createFrom().item(List.<Object[]>of()));
             assertNull(repository.findCustomerCharge(UUID.randomUUID(), UUID.randomUUID()).await().indefinitely());
         });
@@ -125,7 +126,7 @@ class ChargeRepositoryTest {
     private Object[] chargeRow(UUID id) {
         return new Object[] { id, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "customer@example.test",
                 UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("75.00"), "BRL", OffsetDateTime.now(),
-                UUID.randomUUID(), UUID.randomUUID(), "key", "trace" };
+                UUID.randomUUID(), UUID.randomUUID(), "key", "trace", "order-id" };
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
