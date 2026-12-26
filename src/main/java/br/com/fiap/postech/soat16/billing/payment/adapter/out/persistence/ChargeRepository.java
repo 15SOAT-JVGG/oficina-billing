@@ -53,7 +53,7 @@ public class ChargeRepository implements ChargePersistencePort {
             var charge = new PendingChargeCommand(chargeId, command.estimateId(), command.workOrderId(),
                     (UUID) estimate[0], (String) estimate[1], command.sagaId(), command.correlationId(),
                     amount, CURRENCY, now, command.eventId(), chargeIssuedEventId,
-                    command.workOrderId().toString(), command.traceparent());
+                    command.workOrderId().toString(), command.traceparent(), null);
             return session.createNativeQuery("""
                     INSERT INTO oficina_billing.payment_charge
                         (charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
@@ -98,7 +98,8 @@ public class ChargeRepository implements ChargePersistencePort {
                 )
                 RETURNING c.charge_id, c.estimate_id, c.work_order_id, c.customer_id, c.customer_email,
                           c.saga_id, c.correlation_id, c.amount, c.currency, c.created_at,
-                          c.execution_event_id, c.charge_issued_event_id, c.idempotency_key, c.traceparent
+                          c.execution_event_id, c.charge_issued_event_id, c.idempotency_key, c.traceparent,
+                          c.gateway_order_id
                 """, Object[].class).setParameter("limit", limit).getResultList().map(rows -> {
             List<PendingChargeCommand> charges = new ArrayList<>();
             for (Object[] row : rows) {
@@ -116,7 +117,7 @@ public class ChargeRepository implements ChargePersistencePort {
                 WHERE charge_id = :id AND status = 'PENDING'
                 RETURNING charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
                           correlation_id, amount, currency, created_at, execution_event_id,
-                          charge_issued_event_id, idempotency_key, traceparent
+                          charge_issued_event_id, idempotency_key, traceparent, gateway_order_id
                 """, Object[].class).setParameter("status",
                 outcome == PaymentOutcome.APPROVED ? "PAID" : "DECLINED")
                 .setParameter("paid", outcome == PaymentOutcome.APPROVED)
@@ -133,11 +134,49 @@ public class ChargeRepository implements ChargePersistencePort {
     }
 
     @Override
+    public Uni<Void> registerGatewayOrder(UUID chargeId, String orderId, String qrData) {
+        return Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                UPDATE oficina_billing.payment_charge SET gateway_order_id = :orderId, qr_data = :qrData
+                WHERE charge_id = :id AND status = 'PENDING' AND gateway_order_id IS NULL
+                """).setParameter("orderId", orderId).setParameter("qrData", qrData)
+                .setParameter("id", chargeId).executeUpdate().replaceWithVoid());
+    }
+
+    @Override
+    public Uni<Void> discardGatewayOrder(UUID chargeId, String orderId) {
+        return Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                WITH discarded AS (
+                    UPDATE oficina_billing.payment_charge
+                    SET gateway_order_id = NULL, qr_data = NULL, gateway_lease_until = NULL,
+                        idempotency_key = work_order_id || '-' || gen_random_uuid()
+                    WHERE charge_id = :id AND status = 'PENDING' AND gateway_order_id = :orderId
+                    RETURNING charge_id
+                )
+                UPDATE oficina_billing.billing_charge_email_outbox
+                SET status = 'PENDING', attempts = 0, next_attempt_at = now(), lease_until = NULL, sent_at = NULL
+                WHERE charge_id IN (SELECT charge_id FROM discarded)
+                """).setParameter("id", chargeId).setParameter("orderId", orderId)
+                .executeUpdate().replaceWithVoid());
+    }
+
+    @Override
+    public Uni<PendingChargeCommand> findPendingByGatewayOrder(String orderId) {
+        return Panache.getSession().flatMap(session -> session.createNativeQuery("""
+                SELECT charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
+                       correlation_id, amount, currency, created_at, execution_event_id,
+                       charge_issued_event_id, idempotency_key, traceparent, gateway_order_id
+                FROM oficina_billing.payment_charge
+                WHERE gateway_order_id = :orderId AND status = 'PENDING'
+                """, Object[].class).setParameter("orderId", orderId)
+                .getResultList().map(rows -> rows.isEmpty() ? null : toCharge(rows.getFirst())));
+    }
+
+    @Override
     public Uni<PendingChargeCommand> findCustomerCharge(UUID workOrderId, UUID customerId) {
         return Panache.getSession().flatMap(session -> session.createNativeQuery("""
                 SELECT charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
                        correlation_id, amount, currency, created_at, execution_event_id,
-                       charge_issued_event_id, idempotency_key, traceparent
+                       charge_issued_event_id, idempotency_key, traceparent, gateway_order_id
                 FROM oficina_billing.payment_charge
                 WHERE work_order_id = :workOrder AND customer_id = :customer
                 """, Object[].class).setParameter("workOrder", workOrderId).setParameter("customer", customerId)
@@ -152,7 +191,7 @@ public class ChargeRepository implements ChargePersistencePort {
         return new PendingChargeCommand((UUID) row[0], (UUID) row[1], (UUID) row[2], (UUID) row[3],
                 (String) row[4], (UUID) row[5], (UUID) row[6], (java.math.BigDecimal) row[7],
                 (String) row[8], (OffsetDateTime) row[9], (UUID) row[10], (UUID) row[11],
-                (String) row[12], traceparent);
+                (String) row[12], traceparent, (String) row[14]);
     }
 
     private Uni<Void> insertEvent(String eventType, PendingChargeCommand charge, UUID eventId,

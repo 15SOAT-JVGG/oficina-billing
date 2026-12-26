@@ -7,5 +7,5 @@ import java.util.UUID;
 public record PendingChargeCommand(UUID id, UUID estimateId, UUID workOrderId, UUID customerId,
         String customerEmail, UUID sagaId, UUID correlationId, BigDecimal amount, String currency,
         OffsetDateTime createdAt, UUID executionEventId, UUID chargeIssuedEventId, String idempotencyKey,
-        String traceparent) {
+        String traceparent, String gatewayOrderId) {
 }

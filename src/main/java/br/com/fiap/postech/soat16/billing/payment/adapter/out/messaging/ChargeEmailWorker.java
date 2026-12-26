@@ -7,7 +7,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import io.quarkus.hibernate.reactive.panache.Panache;
 import io.quarkus.logging.Log;
-import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.reactive.ReactiveMailer;
 import io.quarkus.scheduler.Scheduled;
 import io.smallrye.mutiny.Uni;
@@ -25,10 +24,7 @@ public class ChargeEmailWorker {
 
     public Uni<Void> processNext() {
         return claim().flatMap(job -> job == null ? Uni.createFrom().voidItem() :
-                mailer.send(Mail.withText(job.email, "Cobrança da ordem de serviço",
-                        "Sua cobrança de R$ %s está disponível.%nUse o canal do cliente para acompanhar o pagamento.%n"
-                                .concat("Identificação da cobrança: %s")
-                                .formatted(job.amount.toPlainString(), job.chargeId)))
+                mailer.send(ChargeEmail.compose(job.email, job.amount, job.chargeId, job.qrData))
                         .chain(() -> complete(job)).onFailure().invoke(error -> Log.warnf(
                                 "Charge email delivery failed for charge %s; retry scheduled", job.chargeId))
                         .onFailure().recoverWithUni(error -> retry(job)));
@@ -36,11 +32,12 @@ public class ChargeEmailWorker {
 
     private Uni<Job> claim() {
         return Panache.withTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
-                SELECT q.charge_id, c.customer_email, c.amount
+                SELECT q.charge_id, c.customer_email, c.amount, c.qr_data
                 FROM oficina_billing.billing_charge_email_outbox q
                 JOIN oficina_billing.payment_charge c ON c.charge_id=q.charge_id
-                WHERE (q.status='PENDING' AND q.next_attempt_at <= now())
-                   OR (q.status='PROCESSING' AND q.lease_until < now())
+                WHERE c.qr_data IS NOT NULL
+                  AND ((q.status='PENDING' AND q.next_attempt_at <= now())
+                   OR (q.status='PROCESSING' AND q.lease_until < now()))
                 ORDER BY q.created_at LIMIT 1 FOR UPDATE OF q SKIP LOCKED
                 """, Object[].class).getResultList().flatMap(rows -> {
             if (rows.isEmpty()) {
@@ -52,7 +49,8 @@ public class ChargeEmailWorker {
                     SET status='PROCESSING', attempts=attempts+1, lease_until=now()+interval '2 minutes'
                     WHERE charge_id=:id
                     """).setParameter("id", row[0]).executeUpdate()
-                    .replaceWith(new Job((UUID) row[0], (String) row[1], (BigDecimal) row[2]));
+                    .replaceWith(new Job((UUID) row[0], (String) row[1], (BigDecimal) row[2],
+                            (String) row[3]));
         })));
     }
 
@@ -73,5 +71,5 @@ public class ChargeEmailWorker {
                 """).setParameter("id", job.chargeId).executeUpdate().replaceWithVoid()));
     }
 
-    private record Job(UUID chargeId, String email, BigDecimal amount) { }
+    private record Job(UUID chargeId, String email, BigDecimal amount, String qrData) { }
 }

@@ -5,8 +5,9 @@ Serviço de **Billing** da oficina mecânica (FIAP 16SOAT — Tech Challenge, Fa
 serviços e peças com preço**, extraído do monólito [`oficina-app`](https://github.com/15SOAT-JVGG/oficina-app)
 ([issue #107](https://github.com/15SOAT-JVGG/oficina-app/issues/107)), e o orçamento inicial com
 snapshot dos itens solicitados ([issue #109](https://github.com/15SOAT-JVGG/oficina-app/issues/109)).
-Os eventos de integração da #109 ainda são provisórios até validação conjunta com o OS. Decisão do
-cliente, validade e cobrança (Mercado Pago) seguem pendentes. Saldo de estoque pertence ao Execution.
+Os eventos de integração da #109 ainda são provisórios até validação conjunta com o OS. Também envia o
+orçamento para decisão do cliente e cobra a Ordem de Serviço concluída pelo [Mercado Pago](#mercado-pago).
+Saldo de estoque pertence ao Execution.
 
 ## Stack
 
@@ -42,16 +43,75 @@ Mesmos caminhos, verbos, status, papéis, DTOs e mensagens de validação do `of
 |---|---|---|---|
 | Serviços | `GET/POST /admin/services`, `GET/PUT/DELETE /admin/services/{id}` | ADMIN, MECHANIC | ADMIN |
 | Peças | `GET/POST /admin/parts`, `GET/PUT/DELETE /admin/parts/{id}` | ADMIN, MECHANIC | ADMIN |
+| Webhook de pagamento | `POST /v1/public/payments/mercado-pago/webhook` | — | assinatura HMAC |
 
 As rotas de estoque do monólito (`/admin/parts/low-stock`, `PATCH /admin/parts/{id}/stock`) não
 existem aqui.
 
 ## Arquitetura
 
-Hexagonal por bounded context (`catalog`, `estimate`, `shared`), domínio rico, um único modelo de erro
+Hexagonal por bounded context (`catalog`, `estimate`, `payment`, `shared`), domínio rico, um único modelo de erro
 (`AppException` → `ApiErrorResponseDto`), Flyway dono do schema com Hibernate em `validate`.
 Regras verificadas por ArchUnit e testes de contrato. Documentação em [`AGENTS.md`](AGENTS.md),
 [`CONTEXT.md`](CONTEXT.md) e [`docs/`](docs/).
+
+## Mercado Pago
+
+Depois da execução concluída, o Billing cria uma order de QR dinâmico (`POST /v1/orders`), envia o QR por
+e-mail e só confirma o pagamento após consultar `GET /v1/orders/{id}` e conferir referência, valor e moeda. A
+consulta é provocada pelo webhook assinado e, sem ele, por uma reconciliação a cada 60 segundos
+([ADR-0005](docs/adr/0005-mercado-pago-webhook-e-reconciliacao.md)). Voltar ao navegador não confirma nada.
+
+| Variável | Onde | Uso |
+|---|---|---|
+| `MERCADO_PAGO_ACCESS_TOKEN` | Secret | Token do vendedor de teste |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Secret | Chave gerada ao configurar o webhook |
+| `MERCADO_PAGO_EXTERNAL_POS_ID` | Variable | `external_id` do caixa |
+| `MERCADO_PAGO_ORDER_EXPIRATION` | opcional | Validade do QR (padrão `PT168H`, sete dias) |
+
+Sem credenciais o serviço sobe, a cobrança fica pendente e o webhook recusa tudo. Os perfis `dev`, `test` e
+`local` usam o gateway falso; qualquer outro usa o Mercado Pago.
+
+### Preparar a conta de teste
+
+1. Em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app), crie a aplicação de QR e as
+   contas de teste de vendedor e comprador (Brasil). Use o token do vendedor de teste.
+2. Crie a loja (`POST /users/{USER_ID}/stores`) e o caixa (`POST /v2/pos`) conforme
+   [Criar loja e caixa](https://www.mercadopago.com.br/developers/pt/docs/qr-code/create-store-and-pos). O
+   `external_id` do caixa é o `MERCADO_PAGO_EXTERNAL_POS_ID`.
+3. Em **Webhooks > Configurar notificações**, informe
+   `https://<api-gateway>/v1/public/payments/mercado-pago/webhook`, marque **Order (Mercado Pago)** e guarde a
+   chave gerada em `MERCADO_PAGO_WEBHOOK_SECRET`.
+4. Pague o QR do e-mail com o app do Mercado Pago logado no comprador de teste.
+
+### Referências e Postman
+
+- MCP oficial: `https://mcp.mercadopago.com/mcp` ([conexão](https://www.mercadopago.com.br/developers/pt/docs/mcp-server/connection),
+  [tools](https://www.mercadopago.com.br/developers/pt/docs/mcp-server/tools)). Ajuda no desenvolvimento; não é
+  dependência de runtime.
+- OpenAPI oficial: <https://github.com/mercadopago/openapi>.
+- [Migração do QR dinâmico para Orders](https://www.mercadopago.com.br/developers/pt/docs/qr-code/migrate-dynamic-qr-model-to-orders).
+
+Para gerar a collection completa: no Postman, **Import > Link**, cole
+`https://raw.githubusercontent.com/mercadopago/openapi/master/spec3.yaml` e importe como **Postman Collection**.
+
+O fluxo de QR já vem pronto em [`postman/`](postman/): importe a
+[collection](postman/Mercado-Pago-Orders.postman_collection.json) e o
+[environment modelo](postman/Mercado-Pago-Sandbox.postman_environment.json), preencha `accessToken` e
+`externalPosId` só no valor atual e rode criar, consultar e cancelar, nessa ordem.
+
+### Base da integração
+
+| Item | Valor |
+|---|---|
+| Revisão do OpenAPI | [`73bc0e4`](https://github.com/mercadopago/openapi/blob/73bc0e498b966591b9d27ef1222d1fdecdbf42d7/spec3.yaml), de 04/08/2026, consultada em 26/12/2026 |
+| Produto | QR Code presencial, API de Orders (`type: "qr"`, modo `dynamic`) |
+| País | Brasil (MLB), BRL |
+| Resultado do sandbox | **Pendente**: depende do deploy em homolog (15SOAT-JVGG/oficina-app#117) e da conta de teste |
+
+Nessa revisão o OpenAPI descreve `/v1/orders` só para pagamento online: não traz `type: "qr"`, `config.qr`,
+`type_response.qr_data` nem `currency`. O contrato de QR seguiu a
+[referência do produto](https://www.mercadopago.com.br/developers/pt/reference/in-person-payments/qr-code/orders/create-order/post).
 
 ## Build e qualidade
 
@@ -83,7 +143,8 @@ Environment deste repositório, sem ampliar o escopo dos secrets da Organization
 `oficina-infra-db`. Configure `BILLING_DB_PASSWORD` como secret e use o mesmo valor em `oficina-infra-db`;
 `POSTGRES_PASSWORD` é aceito como fallback temporário. Configure também as variables
 `APP_EVENTS_AWS_SQS_QUEUE_URL`, `APP_EVENTS_AWS_SNS_TOPIC_ARN` e `APP_PAYMENT_SQS_QUEUE_URL`, e a secret
-`ESTIMATE_DECISION_TOKEN_SECRET`. `JWT_ISSUER` deve ser o mesmo usado pelo
+`ESTIMATE_DECISION_TOKEN_SECRET`. Para cobrar, configure a variable `MERCADO_PAGO_EXTERNAL_POS_ID` e as secrets
+`MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_WEBHOOK_SECRET`. `JWT_ISSUER` deve ser o mesmo usado pelo
 OS e pela Lambda; `ESTIMATE_DECISION_BASE_URL` deve ser o endpoint público do Gateway para o
 link assinado de decisão. `TF_STATE_BUCKET` e `AWS_REGION` são variables compartilhadas. SMTP é opcional
 com `SMTP_MOCK=true`; para envio real configure `SMTP_HOST`, `SMTP_FROM` e os secrets

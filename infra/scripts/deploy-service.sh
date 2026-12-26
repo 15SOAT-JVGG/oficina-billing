@@ -14,7 +14,7 @@ write_secret() { printf '%s=%s\n' "$1" "$2" >> "$secret_file"; }
 
 for key in AWS_REGION POSTGRES_HOST POSTGRES_PORT POSTGRES_DB JWT_ISSUER ESTIMATE_DECISION_BASE_URL \
   APP_EVENTS_AWS_SQS_QUEUE_URL APP_EVENTS_AWS_SNS_TOPIC_ARN APP_PAYMENT_SQS_QUEUE_URL \
-  SMTP_FROM SMTP_HOST SMTP_PORT SMTP_SSL SMTP_MOCK; do
+  SMTP_FROM SMTP_HOST SMTP_PORT SMTP_SSL SMTP_MOCK MERCADO_PAGO_EXTERNAL_POS_ID; do
   write_config "$key" "${!key:-}"
 done
 write_config POSTGRES_SSLMODE require
@@ -28,7 +28,8 @@ write_config OTEL_SDK_DISABLED false
 write_config OTEL_EXPORTER_OTLP_ENDPOINT http://alloy.observability.svc.cluster.local:4317
 write_config SWAGGER_UI_ENABLED true
 
-for key in POSTGRES_USERNAME POSTGRES_PASSWORD ESTIMATE_DECISION_TOKEN_SECRET SMTP_USERNAME SMTP_PASSWORD; do
+for key in POSTGRES_USERNAME POSTGRES_PASSWORD ESTIMATE_DECISION_TOKEN_SECRET SMTP_USERNAME SMTP_PASSWORD \
+  MERCADO_PAGO_ACCESS_TOKEN MERCADO_PAGO_WEBHOOK_SECRET; do
   write_secret "$key" "${!key:-}"
 done
 
@@ -42,6 +43,10 @@ for key in ESTIMATE_DECISION_TOKEN_SECRET APP_EVENTS_AWS_SQS_QUEUE_URL \
     echo "$key must be configured in the GitHub Environment before deploying Billing." >&2
     exit 1
   }
+done
+# Sem elas o serviço sobe, mas a cobrança fica pendente e o webhook recusa tudo.
+for key in MERCADO_PAGO_EXTERNAL_POS_ID MERCADO_PAGO_ACCESS_TOKEN MERCADO_PAGO_WEBHOOK_SECRET; do
+  [[ -n "${!key:-}" ]] || echo "::warning::$key is not configured; Mercado Pago charges will remain pending." >&2
 done
 if [[ "${SMTP_MOCK:-true}" == false ]]; then
   [[ -n "${SMTP_HOST:-}" && -n "${SMTP_FROM:-}" ]] || {

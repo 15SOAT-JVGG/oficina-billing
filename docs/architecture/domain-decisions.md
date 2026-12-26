@@ -10,8 +10,8 @@ tem fonte está listado como **pendente**, e um agente não o resolve sozinho.
 |---|---|---|
 | Catálogo de serviços e peças com preço | **Billing** | Issue #107 |
 | Orçamento inicial e itens com snapshot de preço | **Billing** | #109 (integração provisória) |
-| Token, decisão do cliente, cobrança e pagamento | **Billing** | Issues posteriores (#114, #115) |
-| Cobrança e pagamento (Mercado Pago) | **Billing** | Issues posteriores (#114, #115) |
+| Token e decisão do cliente | **Billing** | #111 |
+| Cobrança e pagamento (Mercado Pago) | **Billing** | #114 e #115 ([ADR-0005](../adr/0005-mercado-pago-webhook-e-reconciliacao.md)) |
 | Saldo de estoque, mínimo, estoque baixo, reserva | Execution | **Nunca aqui** |
 | Ordem de Serviço, histórico, cliente, veículo, equipe, login | OS Service (`oficina-app`) | Nunca aqui |
 

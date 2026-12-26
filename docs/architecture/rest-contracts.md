@@ -88,6 +88,17 @@ constar no PR.
 
 ## Erros
 
+### Webhook do Mercado Pago (#115)
+
+Rota nova, sem equivalente no `oficina-app`: `POST /v1/public/payments/mercado-pago/webhook`, pública e
+autenticada por assinatura ([security.md](../engineering/security.md)). Sem corpo nas respostas.
+
+| Status | Quando |
+|---|---|
+| `200` | Notificação aceita, inclusive repetida, fora de ordem, divergente ou de order desconhecida |
+| `401` | `x-signature` ausente ou inválido, ou sem `data.id` |
+| `500` | A consulta da order falhou; o Mercado Pago reenvia |
+
 ### Status por `ErrorType` ([ADR-0003](../adr/0003-modelo-unico-de-erro-appexception.md))
 
 | `ErrorType` | Status | Quando |

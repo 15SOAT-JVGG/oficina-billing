@@ -1,0 +1,162 @@
+{
+  "info": {
+    "_postman_id": "5d0c7c0e-3f0b-4d3b-9b61-0a1150000115",
+    "name": "Oficina Billing - Mercado Pago Orders (QR)",
+    "description": "Criação, consulta e cancelamento de order de QR dinâmico na conta de teste. Sem credenciais: preencha accessToken no environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Criar order (QR dinâmico)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order criada com QR', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const order = pm.response.json();",
+              "  pm.expect(order.status).to.eql('created');",
+              "  pm.expect(order.type_response.qr_data).to.be.a('string').and.not.empty;",
+              "  pm.environment.set('orderId', order.id);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Uma chave por order: apague a variável idempotencyKey para criar outra.",
+              "if (!pm.environment.get('idempotencyKey')) {",
+              "  pm.environment.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));",
+              "  pm.environment.set('externalReference', pm.variables.replaceIn('{{$guid}}'));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Idempotency-Key",
+            "value": "{{idempotencyKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "orders"
+          ]
+        },
+        "description": "Mesmo corpo que o Billing envia. Reenviar com a mesma idempotencyKey devolve a mesma order.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"qr\",\n  \"total_amount\": \"10.00\",\n  \"external_reference\": \"{{externalReference}}\",\n  \"description\": \"Ordem de serviço da oficina\",\n  \"expiration_time\": \"PT15M\",\n  \"config\": {\n    \"qr\": {\n      \"external_pos_id\": \"{{externalPosId}}\",\n      \"mode\": \"dynamic\"\n    }\n  },\n  \"transactions\": {\n    \"payments\": [\n      {\n        \"amount\": \"10.00\"\n      }\n    ]\n  },\n  \"items\": [\n    {\n      \"title\": \"Ordem de serviço\",\n      \"unit_price\": \"10.00\",\n      \"quantity\": 1,\n      \"unit_measure\": \"unit\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Consultar order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order encontrada', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().external_reference).to.eql(pm.environment.get('externalReference'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "description": "É a consulta que decide o pagamento: status, total_amount, currency, external_reference e paid_amount."
+      },
+      "response": []
+    },
+    {
+      "name": "Cancelar order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order cancelada', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql('canceled');",
+              "  pm.environment.unset('idempotencyKey');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/orders/{{orderId}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "orders",
+            "{{orderId}}",
+            "cancel"
+          ]
+        },
+        "description": "Só vale para order em created. Se ela for de uma cobrança do Billing, ele emite outra."
+      },
+      "response": []
+    }
+  ]
+}
