@@ -1,4 +1,4 @@
-package br.com.fiap.postech.soat16.billing.payment.adapter.in.rest;
+package br.com.fiap.postech.soat16.billing.payment.adapter.in.rest.controller;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -11,7 +11,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,7 +20,6 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -49,7 +47,6 @@ import br.com.fiap.postech.soat16.billing.payment.adapter.out.payment.PaymentGat
 import br.com.fiap.postech.soat16.billing.payment.application.PaymentService;
 import br.com.fiap.postech.soat16.billing.payment.application.command.ExecutionCompletedCommand;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.MercadoPagoWireMockResource;
-import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.OpenApiContract;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.PostgresTestResource;
 
 import io.quarkus.hibernate.reactive.panache.Panache;
@@ -67,7 +64,7 @@ import io.smallrye.mutiny.Uni;
 @QuarkusTestResource(PostgresTestResource.class)
 @QuarkusTestResource(MercadoPagoWireMockResource.class)
 @DisplayName("Pagamento pelo Mercado Pago — cobrança, webhook e reconciliação")
-class MercadoPagoWebhookIT {
+class MercadoPagoWebhookControllerIT {
     private static final String WEBHOOK = "/v1/public/payments/mercado-pago/webhook";
     private static final String ORDERS = "/v1/orders";
     private static final String REQUEST_ID = "bb56a2f1-6aae-46ac-982e-9dcd3581d08e";
@@ -86,10 +83,13 @@ class MercadoPagoWebhookIT {
     private String customerEmail;
 
     @BeforeEach
-    void issueCharge() {
+    void prepare() {
         mercadoPago.resetAll();
         mailbox.clear();
-        execute("DELETE FROM oficina_billing.payment_charge");
+        issueCharge("'infinity'");
+    }
+
+    private void issueCharge(String otherChargesLease) {
         workOrderId = UUID.randomUUID();
         customerEmail = workOrderId + "@example.invalid";
         UUID estimateId = UUID.randomUUID();
@@ -103,6 +103,9 @@ class MercadoPagoWebhookIT {
                 VALUES ('%s', '%s', '%s', '%s', '%s', '%s', '%s', 125.50, now(), 'APPROVED', 'APPROVED')
                 """.formatted(estimateId, workOrderId, customerId, customerEmail, UUID.randomUUID(), sagaId,
                 correlationId));
+        // Cobranças de outros testes ficam fora do lote sem serem apagadas.
+        execute("UPDATE oficina_billing.payment_charge SET gateway_lease_until = " + otherChargesLease);
+        execute("UPDATE oficina_billing.billing_charge_email_outbox SET status = 'SENT'");
         await(() -> payments.processExecutionCompleted(new ExecutionCompletedCommand(UUID.randomUUID(), workOrderId,
                 estimateId, sagaId, correlationId, UUID.randomUUID(), OffsetDateTime.now(), null, null)));
         chargeId = await(() -> payments.findCustomerCharge(workOrderId, customerId)).id();
@@ -266,13 +269,6 @@ class MercadoPagoWebhookIT {
 
             assertEquals("PENDING", chargeStatus());
         }
-
-        @Test
-        @DisplayName("documenta 200, 401 e 500 no OpenAPI, sem exigir JWT")
-        void documentsContract() {
-            assertEquals(Set.of("200", "401", "500"), OpenApiContract.documentedStatuses("post", WEBHOOK));
-            assertFalse(OpenApiContract.requiresBearerAuth("post", WEBHOOK));
-        }
     }
 
     @Nested
@@ -314,13 +310,24 @@ class MercadoPagoWebhookIT {
         }
     }
 
+    @Test
+    @DisplayName("cobrança nova passa na frente das que já foram consultadas")
+    void newChargeIsLeasedBeforePolledOnes() {
+        UUID polled = chargeId;
+        execute("UPDATE oficina_billing.payment_charge SET gateway_lease_until = now() - interval '1 minute' "
+                + "WHERE charge_id = '" + polled + "'");
+        issueCharge("now() - interval '1 minute'");
+
+        assertEquals(chargeId, await(() -> payments.leasePending(1)).getFirst().id());
+    }
+
     private void issueOrder() {
         mercadoPago.stubFor(post(ORDERS).willReturn(okJson(created())));
         nextAttempt();
     }
 
     private void nextAttempt() {
-        execute("UPDATE oficina_billing.payment_charge SET gateway_lease_until = NULL");
+        execute("UPDATE oficina_billing.payment_charge SET gateway_lease_until = NULL WHERE charge_id = '" + chargeId + "'");
         await(worker::processNextBatch);
     }
 

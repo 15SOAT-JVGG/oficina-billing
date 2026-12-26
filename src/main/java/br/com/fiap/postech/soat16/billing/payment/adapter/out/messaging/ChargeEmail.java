@@ -18,7 +18,7 @@ import io.quarkus.mailer.Mail;
 
 /** E-mail da cobrança: o QR gerado do {@code qr_data} e o mesmo código em texto. */
 final class ChargeEmail {
-    private static final String QR_CONTENT_ID = "<qr-cobranca@oficina>";
+    private static final String QR_CONTENT_ID = "qr-cobranca@oficina";
     private static final int QR_SIZE_PIXELS = 360;
     private static final int BLACK = 0x000000;
     private static final int WHITE = 0xFFFFFF;
@@ -35,10 +35,10 @@ final class ChargeEmail {
                 "Identificação da cobrança: " + chargeId, "");
         String html = "<p>Sua cobrança de <strong>R$ " + value + "</strong> está disponível.</p>"
                 + "<p>Pague com o app do Mercado Pago lendo o QR:</p>"
-                + "<p><img src=\"cid:qr-cobranca@oficina\" alt=\"QR de pagamento\" width=\"" + QR_SIZE_PIXELS + "\"></p>"
+                + "<p><img src=\"cid:" + QR_CONTENT_ID + "\" alt=\"QR de pagamento\" width=\"" + QR_SIZE_PIXELS + "\"></p>"
                 + "<p>Identificação da cobrança: " + chargeId + "</p>";
         return Mail.withText(recipient, "Cobrança da ordem de serviço", text).setHtml(html)
-                .addInlineAttachment("qr-cobranca.png", png(qrData), "image/png", QR_CONTENT_ID);
+                .addInlineAttachment("qr-cobranca.png", png(qrData), "image/png", "<" + QR_CONTENT_ID + ">");
     }
 
     private static byte[] png(String qrData) {

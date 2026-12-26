@@ -30,7 +30,7 @@ public class ChargeEmailWorker {
                         .onFailure().recoverWithUni(error -> retry(job)));
     }
 
-    private Uni<Job> claim() {
+    Uni<Job> claim() {
         return Panache.withTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
                 SELECT q.charge_id, c.customer_email, c.amount, c.qr_data
                 FROM oficina_billing.billing_charge_email_outbox q
@@ -54,11 +54,14 @@ public class ChargeEmailWorker {
         })));
     }
 
-    private Uni<Void> complete(Job job) {
+    // Se a order foi reemitida durante o envio, o e-mail do QR novo continua pendente.
+    Uni<Void> complete(Job job) {
         return Panache.withTransaction(() -> Panache.getSession().flatMap(session -> session.createNativeQuery("""
                 UPDATE oficina_billing.billing_charge_email_outbox
-                SET status='SENT', sent_at=now(), lease_until=NULL WHERE charge_id=:id
-                """).setParameter("id", job.chargeId).executeUpdate().replaceWithVoid()));
+                SET status='SENT', sent_at=now(), lease_until=NULL
+                WHERE charge_id=:id AND EXISTS (SELECT 1 FROM oficina_billing.payment_charge c
+                    WHERE c.charge_id=:id AND c.qr_data=:qrData)
+                """).setParameter("id", job.chargeId).setParameter("qrData", job.qrData).executeUpdate().replaceWithVoid()));
     }
 
     private Uni<Void> retry(Job job) {
@@ -67,9 +70,10 @@ public class ChargeEmailWorker {
                 SET status='PENDING', lease_until=NULL,
                     next_attempt_at=now() + make_interval(secs => LEAST(3600, 5 * power(2, LEAST(attempts, 9))::int)),
                     last_error='SMTP delivery failed'
-                WHERE charge_id=:id AND status <> 'SENT'
-                """).setParameter("id", job.chargeId).executeUpdate().replaceWithVoid()));
+                WHERE charge_id=:id AND status <> 'SENT' AND EXISTS (SELECT 1 FROM oficina_billing.payment_charge c
+                    WHERE c.charge_id=:id AND c.qr_data=:qrData)
+                """).setParameter("id", job.chargeId).setParameter("qrData", job.qrData).executeUpdate().replaceWithVoid()));
     }
 
-    private record Job(UUID chargeId, String email, BigDecimal amount, String qrData) { }
+    record Job(UUID chargeId, String email, BigDecimal amount, String qrData) { }
 }

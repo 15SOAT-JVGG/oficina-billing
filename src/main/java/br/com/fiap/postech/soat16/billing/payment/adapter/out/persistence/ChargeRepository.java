@@ -22,6 +22,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ChargeRepository implements ChargePersistencePort {
     private static final String CURRENCY = "BRL";
+    // Ordem lida por posição em toCharge.
+    private static final String CHARGE_COLUMNS = """
+            charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id, correlation_id, amount,
+            currency, created_at, execution_event_id, charge_issued_event_id, idempotency_key, traceparent,
+            gateway_order_id""";
     private final PaymentEventEncoder encoder;
 
     @Override
@@ -94,13 +99,9 @@ public class ChargeRepository implements ChargePersistencePort {
                 WHERE c.charge_id IN (
                     SELECT charge_id FROM oficina_billing.payment_charge
                     WHERE status = 'PENDING' AND (gateway_lease_until IS NULL OR gateway_lease_until < now())
-                    ORDER BY created_at LIMIT :limit FOR UPDATE SKIP LOCKED
+                    ORDER BY gateway_lease_until NULLS FIRST, created_at LIMIT :limit FOR UPDATE SKIP LOCKED
                 )
-                RETURNING c.charge_id, c.estimate_id, c.work_order_id, c.customer_id, c.customer_email,
-                          c.saga_id, c.correlation_id, c.amount, c.currency, c.created_at,
-                          c.execution_event_id, c.charge_issued_event_id, c.idempotency_key, c.traceparent,
-                          c.gateway_order_id
-                """, Object[].class).setParameter("limit", limit).getResultList().map(rows -> {
+                RETURNING\s""" + CHARGE_COLUMNS, Object[].class).setParameter("limit", limit).getResultList().map(rows -> {
             List<PendingChargeCommand> charges = new ArrayList<>();
             for (Object[] row : rows) {
                 charges.add(toCharge(row));
@@ -115,10 +116,7 @@ public class ChargeRepository implements ChargePersistencePort {
                 UPDATE oficina_billing.payment_charge SET status = :status,
                     confirmed_at = CASE WHEN :paid THEN now() ELSE NULL END, gateway_lease_until = NULL
                 WHERE charge_id = :id AND status = 'PENDING'
-                RETURNING charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
-                          correlation_id, amount, currency, created_at, execution_event_id,
-                          charge_issued_event_id, idempotency_key, traceparent, gateway_order_id
-                """, Object[].class).setParameter("status",
+                RETURNING\s""" + CHARGE_COLUMNS, Object[].class).setParameter("status",
                 outcome == PaymentOutcome.APPROVED ? "PAID" : "DECLINED")
                 .setParameter("paid", outcome == PaymentOutcome.APPROVED)
                 .setParameter("id", chargeId).getResultList().flatMap(rows -> {
@@ -161,11 +159,8 @@ public class ChargeRepository implements ChargePersistencePort {
 
     @Override
     public Uni<PendingChargeCommand> findPendingByGatewayOrder(String orderId) {
-        return Panache.getSession().flatMap(session -> session.createNativeQuery("""
-                SELECT charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
-                       correlation_id, amount, currency, created_at, execution_event_id,
-                       charge_issued_event_id, idempotency_key, traceparent, gateway_order_id
-                FROM oficina_billing.payment_charge
+        return Panache.getSession().flatMap(session -> session.createNativeQuery("SELECT " + CHARGE_COLUMNS + """
+                \sFROM oficina_billing.payment_charge
                 WHERE gateway_order_id = :orderId AND status = 'PENDING'
                 """, Object[].class).setParameter("orderId", orderId)
                 .getResultList().map(rows -> rows.isEmpty() ? null : toCharge(rows.getFirst())));
@@ -173,11 +168,8 @@ public class ChargeRepository implements ChargePersistencePort {
 
     @Override
     public Uni<PendingChargeCommand> findCustomerCharge(UUID workOrderId, UUID customerId) {
-        return Panache.getSession().flatMap(session -> session.createNativeQuery("""
-                SELECT charge_id, estimate_id, work_order_id, customer_id, customer_email, saga_id,
-                       correlation_id, amount, currency, created_at, execution_event_id,
-                       charge_issued_event_id, idempotency_key, traceparent, gateway_order_id
-                FROM oficina_billing.payment_charge
+        return Panache.getSession().flatMap(session -> session.createNativeQuery("SELECT " + CHARGE_COLUMNS + """
+                \sFROM oficina_billing.payment_charge
                 WHERE work_order_id = :workOrder AND customer_id = :customer
                 """, Object[].class).setParameter("workOrder", workOrderId).setParameter("customer", customerId)
                 .getResultList().map(rows -> rows.isEmpty() ? null : toCharge(rows.getFirst())));

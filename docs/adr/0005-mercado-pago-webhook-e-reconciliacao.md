@@ -23,6 +23,9 @@ notificação perdida prenderia a entrega.
   valor pago conferidos; divergência fica pendente e vai para o log de erro.
 - Erro e timeout são falha técnica e nunca recusa. Status não documentado para QR não decide nada.
 - Order `expired` ou `canceled` dá lugar a outra, com chave de idempotência nova e novo e-mail.
+- A order reemitida repete a `external_reference`, que a spec #106 fixa como o id da cobrança. A doc de QR pede
+  valor único por order; confirmar no sandbox se a API recusa a repetição.
+- `PaymentReconciliationService` grava em mais de uma transação, para nenhuma ficar aberta durante o HTTP.
 - A chave de idempotência do Mercado Pago vale 24 horas. Se a resposta da criação se perder e a nova tentativa
   só acontecer depois disso, pode surgir uma segunda order com a mesma `external_reference`; só a registrada
   é acompanhada.
