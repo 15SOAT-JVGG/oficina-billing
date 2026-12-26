@@ -9,6 +9,10 @@ não são assinadas. O webhook recusa tudo que não tenha assinatura válida, e 
 `GET /v1/orders/{id}` de cada cobrança pendente a cada 60 segundos. Assim o pagamento é reconhecido nos
 dois casos, sem aceitar notificação não autenticada.
 
+No sandbox, em 26/12/2026, a notificação de um pagamento real por QR chegou assinada e passou na validação, como diz
+a página de notificações. A reconciliação continua necessária: três pagamentos anteriores não geraram notificação
+porque só o modo de produção do webhook estava configurado, e foi ela que os confirmou.
+
 ## Considered Options
 
 **Aceitar notificação sem assinatura, já que a API é consultada depois.** Rejeitada: contraria o critério de

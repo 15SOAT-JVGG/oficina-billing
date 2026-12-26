@@ -79,9 +79,11 @@ Sem credenciais o serviço sobe, a cobrança fica pendente e o webhook recusa tu
 2. Crie a loja (`POST /users/{USER_ID}/stores`) e o caixa (`POST /v2/pos`) conforme
    [Criar loja e caixa](https://www.mercadopago.com.br/developers/pt/docs/qr-code/create-store-and-pos). O
    `external_id` do caixa é o `MERCADO_PAGO_EXTERNAL_POS_ID`.
-3. Em **Webhooks > Configurar notificações**, informe
+3. Entre no painel com o **vendedor de teste** e abra a aplicação dele. Em **Webhooks > Configurar notificações**, aba
+   **Modo de teste**, informe
    `https://<api-gateway>/v1/public/payments/mercado-pago/webhook`, marque **Order (Mercado Pago)** e guarde a
-   chave gerada em `MERCADO_PAGO_WEBHOOK_SECRET`.
+   chave gerada em `MERCADO_PAGO_WEBHOOK_SECRET`. A documentação indica o modo de produção para o vendedor de teste,
+   mas só o de teste notificou os pagamentos de orders `ORDTST...`.
 4. Pague o QR do e-mail com o app do Mercado Pago logado no comprador de teste.
 
 ### Referências e Postman
@@ -107,7 +109,7 @@ O fluxo de QR já vem pronto em [`postman/`](postman/): importe a
 | Revisão do OpenAPI | [`73bc0e4`](https://github.com/mercadopago/openapi/blob/73bc0e498b966591b9d27ef1222d1fdecdbf42d7/spec3.yaml), de 04/08/2026, consultada em 26/12/2026 |
 | Produto | QR Code presencial, API de Orders (`type: "qr"`, modo `dynamic`) |
 | País | Brasil (MLB), BRL |
-| Resultado do sandbox | Local, 26/12/2026: order `ORDTST01MAST9RNQZE21YES3MSX67CAC` de R$ 10,00 paga pelo comprador de teste (`processed`/`accredited`); a reconciliação levou a cobrança a `PAID` e publicou `payment.confirmed`. **Pendente**: homolog, com webhook e reflexo na OS (15SOAT-JVGG/oficina-app#117) |
+| Resultado do sandbox | Local, 26/12/2026: order `ORDTST01MAST9RNQZE21YES3MSX67CAC` de R$ 10,00 paga pelo comprador de teste (`processed`/`accredited`); a reconciliação levou a cobrança a `PAID` e publicou `payment.confirmed`. Com OS, Billing e Execution e um túnel até o webhook, a order `ORDTST01MAT3N2BQPVPR27029Q3MWK8P` de R$ 12,00 foi confirmada pela notificação assinada cerca de 5 s após o pagamento, e a OS passou a `CONFIRMED`. **Pendente**: homolog (15SOAT-JVGG/oficina-app#117) |
 
 Nessa revisão o OpenAPI descreve `/v1/orders` só para pagamento online: não traz `type: "qr"`, `config.qr`,
 `type_response.qr_data` nem `currency`. O contrato de QR seguiu a
