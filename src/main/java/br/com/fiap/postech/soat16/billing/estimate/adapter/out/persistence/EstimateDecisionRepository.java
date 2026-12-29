@@ -11,7 +11,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.com.fiap.postech.soat16.billing.estimate.application.port.out.EstimateDecisionPersistencePort;
+import br.com.fiap.postech.soat16.billing.shared.adapter.EventTracing;
 
+import io.opentelemetry.api.trace.Span;
 import io.quarkus.hibernate.reactive.panache.Panache;
 import io.quarkus.hibernate.reactive.panache.common.WithTransaction;
 import io.smallrye.mutiny.Uni;
@@ -107,9 +109,11 @@ public class EstimateDecisionRepository implements EstimateDecisionPersistencePo
                         .setParameter("token", tokenId).executeUpdate();
         return consumed.flatMap(ignored -> session.createNativeQuery("""
                 INSERT INTO oficina_billing.billing_event_outbox
-                  (event_id, work_order_id, event_type, payload, created_at)
-                VALUES (:event, :work, :type, CAST(CAST(:payload AS text) AS jsonb), now())
+                  (event_id, work_order_id, event_type, payload, traceparent, created_at)
+                VALUES (:event, :work, :type, CAST(CAST(:payload AS text) AS jsonb), :traceparent, now())
                 """).setParameter("event", eventId).setParameter("work", workOrderId)
-                .setParameter("type", type).setParameter("payload", json).executeUpdate().replaceWith(204));
+                .setParameter("type", type).setParameter("payload", json)
+                .setParameter("traceparent", EventTracing.traceparent(Span.current(), null))
+                .executeUpdate().replaceWith(204));
     }
 }

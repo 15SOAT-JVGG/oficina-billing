@@ -1,11 +1,14 @@
 # oficina-billing
 
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=15SOAT-JVGG_oficina-billing&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=15SOAT-JVGG_oficina-billing)
+[![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=15SOAT-JVGG_oficina-billing&metric=coverage)](https://sonarcloud.io/summary/new_code?id=15SOAT-JVGG_oficina-billing)
+
 Serviço de **Billing** da oficina mecânica (FIAP 16SOAT — Tech Challenge, Fase 4,
 [spec #106](https://github.com/15SOAT-JVGG/oficina-app/issues/106)). Detém o **catálogo de
 serviços e peças com preço**, extraído do monólito [`oficina-app`](https://github.com/15SOAT-JVGG/oficina-app)
 ([issue #107](https://github.com/15SOAT-JVGG/oficina-app/issues/107)), e o orçamento inicial com
 snapshot dos itens solicitados ([issue #109](https://github.com/15SOAT-JVGG/oficina-app/issues/109)).
-Os eventos de integração da #109 ainda são provisórios até validação conjunta com o OS. Também envia o
+Também envia o
 orçamento para decisão do cliente e cobra a Ordem de Serviço concluída pelo [Mercado Pago](#mercado-pago).
 Saldo de estoque pertence ao Execution.
 
@@ -124,7 +127,28 @@ Nessa revisão o OpenAPI descreve `/v1/orders` só para pagamento online: não t
 
 Relatório de cobertura em `target/jacoco-report/index.html`. O CI
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda Gitleaks, Semgrep, `verify` e
-SonarCloud com quality gate bloqueante em todo PR.
+SonarCloud com quality gate bloqueante em todo PR e a cada push na `main`. A cobertura publicada está em
+[sonarcloud.io](https://sonarcloud.io/component_measures?id=15SOAT-JVGG_oficina-billing&metric=coverage).
+
+## Papel na Saga
+
+A Saga é [coreografada](https://github.com/15SOAT-JVGG/oficina-app#saga-coreografada): não há orquestrador, e o Billing
+reage a fatos dos outros serviços.
+
+| Consome | Publica |
+|---|---|
+| `work-order.opened` | `estimate.created` ou `estimate.creation-failed` |
+| `parts.reserved` | `estimate.sent-to-customer` |
+| `parts.reservation-failed` | `estimate.cancelled` (compensação) |
+| decisão do cliente ou prazo vencido | `estimate.approved`, `estimate.rejected` ou `estimate.expired` |
+| `execution.completed` | `billing.charge-issued` e depois `payment.confirmed` ou `payment.declined` |
+
+## Observabilidade
+
+Logs JSON, métricas em `:9000/q/metrics` e tracing OpenTelemetry. Cada mensagem consumida abre um span filho do
+`traceparent` recebido, com `saga.id`, `work_order.id` e `event.type`, e o evento publicado leva esse contexto adiante.
+O tracing fica desligado localmente (`OTEL_SDK_DISABLED=true`) e ligado nos manifestos.
+
 # Deploy em EKS
 
 `k8s/base` contém somente os recursos do Billing; `k8s/overlays/homolog` e
