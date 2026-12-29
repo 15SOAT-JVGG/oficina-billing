@@ -9,11 +9,13 @@ import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import br.com.fiap.postech.soat16.billing.estimate.adapter.out.security.DecisionTokenSignerAdapter;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.DecisionTokenSecretTestResource;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.JwtKeyPairTestResource;
+import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.OutboxEventContract;
 import br.com.fiap.postech.soat16.billing.shared.test.infrastructure.PostgresTestResource;
 
 import io.quarkus.hibernate.reactive.panache.Panache;
@@ -42,6 +44,16 @@ class EstimateDecisionControllerIT {
         given().post("/v1/public/work-orders/estimate-decisions/" + reject).then().statusCode(409);
         assertEquals(1, scalar("SELECT count(*) FROM oficina_billing.billing_event_outbox WHERE work_order_id='"
                 + seed.workOrderId + "' AND event_type='estimate.approved'"));
+        OutboxEventContract.assertPublishable(seed.workOrderId, "estimate.approved");
+    }
+
+    @Test
+    @DisplayName("Recusa do orçamento publica evento conforme o contrato")
+    void rejectionPublishesContractCompliantEvent() {
+        Seed seed = seedEstimate(UUID.randomUUID());
+        given().post("/v1/public/work-orders/estimate-decisions/" + signer.issue(seed.rejectToken, "REJECT"))
+                .then().statusCode(204);
+        OutboxEventContract.assertPublishable(seed.workOrderId, "estimate.rejected");
     }
 
     @Test

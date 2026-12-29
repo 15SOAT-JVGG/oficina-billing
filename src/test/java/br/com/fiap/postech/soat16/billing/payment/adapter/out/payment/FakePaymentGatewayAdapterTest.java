@@ -2,83 +2,82 @@ package br.com.fiap.postech.soat16.billing.payment.adapter.out.payment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-import br.com.fiap.postech.soat16.billing.payment.domain.model.PaymentOutcome;
+import br.com.fiap.postech.soat16.billing.payment.domain.model.PaymentOrder;
+import br.com.fiap.postech.soat16.billing.payment.domain.model.PaymentOrderStatus;
 
 @DisplayName("FakePaymentGatewayAdapter — gateway controlável")
 class FakePaymentGatewayAdapterTest {
-    @Test
-    @DisplayName("aprova pagamento por configuração")
-    void approves() throws Exception {
-        var adapter = adapter("APPROVED", Duration.ZERO);
-        UUID workOrderId = UUID.randomUUID();
-        assertEquals(PaymentOutcome.APPROVED, adapter.charge(UUID.randomUUID(), workOrderId,
-                new BigDecimal("15.00"), "BRL", workOrderId.toString()).await().indefinitely());
+    private static final BigDecimal AMOUNT = new BigDecimal("15.00");
+    private final UUID chargeId = UUID.randomUUID();
+    private final UUID workOrderId = UUID.randomUUID();
+
+    @ParameterizedTest
+    @CsvSource({"APPROVED,PAID", "DECLINED,DECLINED", "PENDING,OPEN"})
+    @DisplayName("responde pela configuração com uma order que confere com a cobrança")
+    void answersByConfiguration(String outcome, PaymentOrderStatus expected) {
+        PaymentOrder order = create(adapter(outcome, Duration.ofMillis(5)), workOrderId.toString());
+
+        assertEquals(expected, order.status());
+        assertTrue(order.matches(chargeId, AMOUNT, "BRL"));
     }
 
     @Test
-    @DisplayName("recusa pagamento por configuração")
-    void declines() throws Exception {
-        var adapter = adapter("DECLINED", Duration.ZERO);
-        UUID workOrderId = UUID.randomUUID();
-        assertEquals(PaymentOutcome.DECLINED, adapter.charge(UUID.randomUUID(), workOrderId,
-                new BigDecimal("15.00"), "BRL", workOrderId.toString()).await().indefinitely());
+    @DisplayName("consulta a order criada antes de um reinício")
+    void findsOrderAfterRestart() {
+        PaymentOrder created = create(adapter("PENDING", Duration.ZERO), workOrderId.toString());
+
+        PaymentOrder found = adapter("APPROVED", Duration.ZERO).findOrder(created.id()).await().indefinitely();
+
+        assertEquals(PaymentOrderStatus.PAID, found.status());
+        assertTrue(found.matches(chargeId, AMOUNT, "BRL"));
     }
 
     @Test
-    @DisplayName("permite controlar atraso e não converte timeout em recusa")
-    void delaysAndTimesOut() throws Exception {
-        var delayed = adapter("APPROVED", Duration.ofMillis(5));
-        UUID workOrderId = UUID.randomUUID();
-        assertEquals(PaymentOutcome.APPROVED, delayed.charge(UUID.randomUUID(), workOrderId,
-                new BigDecimal("15.00"), "BRL", workOrderId.toString()).await().indefinitely());
-        var timeout = adapter("TIMEOUT", Duration.ZERO);
-        UUID timeoutWorkOrderId = UUID.randomUUID();
-        var exception = assertThrows(java.util.concurrent.CompletionException.class, () -> timeout.charge(UUID.randomUUID(),
-                timeoutWorkOrderId, new BigDecimal("15.00"), "BRL", timeoutWorkOrderId.toString())
-                .await().indefinitely());
-        assertEquals(java.util.concurrent.TimeoutException.class, exception.getCause().getClass());
+    @DisplayName("não converte timeout em recusa")
+    void timesOut() {
+        var adapter = adapter("TIMEOUT", Duration.ZERO);
+        var exception = assertThrows(CompletionException.class, () -> create(adapter, workOrderId.toString()));
+        assertEquals(TimeoutException.class, exception.getCause().getClass());
     }
 
     @Test
     @DisplayName("recusa chave de idempotência ou moeda incompatível")
-    void validatesRequest() throws Exception {
+    void validatesRequest() {
         var adapter = adapter("APPROVED", Duration.ZERO);
-        assertThrows(IllegalArgumentException.class, () -> adapter.charge(UUID.randomUUID(), UUID.randomUUID(),
-                new BigDecimal("15.00"), "BRL", "another-key").await().indefinitely());
-        assertThrows(IllegalArgumentException.class, () -> adapter.charge(UUID.randomUUID(), UUID.randomUUID(),
-                new BigDecimal("15.00"), "USD", "work-order").await().indefinitely());
+        assertThrows(IllegalArgumentException.class, () -> create(adapter, "another-key"));
+        assertThrows(IllegalArgumentException.class, () -> adapter.createOrder(chargeId, workOrderId, AMOUNT, "USD",
+                workOrderId.toString()).await().indefinitely());
     }
 
     @Test
     @DisplayName("outcome inválido falha fechado sem aprovar pagamento")
-    void failsClosedForUnknownOutcome() throws Exception {
+    void failsClosedForUnknownOutcome() {
         var adapter = adapter("APPROVE", Duration.ZERO);
-        UUID workOrderId = UUID.randomUUID();
-        var exception = assertThrows(IllegalStateException.class,
-                () -> adapter.charge(UUID.randomUUID(), workOrderId, new BigDecimal("15.00"), "BRL",
-                        workOrderId.toString()).await().indefinitely());
+        var exception = assertThrows(IllegalStateException.class, () -> create(adapter, workOrderId.toString()));
         assertEquals("Unknown fake payment outcome", exception.getMessage());
     }
 
-    private FakePaymentGatewayAdapter adapter(String outcome, Duration delay) throws Exception {
-        var adapter = new FakePaymentGatewayAdapter();
-        set(adapter, "outcome", outcome);
-        set(adapter, "delay", delay);
-        return adapter;
+    private PaymentOrder create(FakePaymentGatewayAdapter adapter, String idempotencyKey) {
+        return adapter.createOrder(chargeId, workOrderId, AMOUNT, "BRL", idempotencyKey).await().indefinitely();
     }
 
-    private void set(Object instance, String fieldName, Object value) throws Exception {
-        Field field = instance.getClass().getDeclaredField(fieldName);
-        field.setAccessible(true);
-        field.set(instance, value);
+    private static FakePaymentGatewayAdapter adapter(String outcome, Duration delay) {
+        var adapter = new FakePaymentGatewayAdapter();
+        adapter.outcome = outcome;
+        adapter.delay = delay;
+        return adapter;
     }
 }

@@ -73,6 +73,13 @@ quarkus:
     create-schemas: true
     locations: db/migration
 
+  # Bem abaixo dos 60 s de lease da cobrança: uma chamada nunca sobrevive à própria tentativa.
+  rest-client:
+    mercado-pago:
+      url: ${MERCADO_PAGO_BASE_URL:https://api.mercadopago.com}
+      connect-timeout: 2000
+      read-timeout: 10000
+
   otel:
     sdk:
       # Export desligado no desenvolvimento local sem coletor; o ambiente liga só o tracing OTLP.
@@ -160,6 +167,14 @@ app:
     fake:
       outcome: ${APP_PAYMENT_FAKE_OUTCOME:PENDING}
       delay: ${APP_PAYMENT_FAKE_DELAY:0s}
+    # Gateway real, usado fora dos perfis dev, test e local. Credenciais só por Secret; sem elas a
+    # cobrança fica pendente e o webhook recusa tudo.
+    mercado-pago:
+      access-token: ${MERCADO_PAGO_ACCESS_TOKEN:}
+      webhook-secret: ${MERCADO_PAGO_WEBHOOK_SECRET:}
+      external-pos-id: ${MERCADO_PAGO_EXTERNAL_POS_ID:}
+      # Duração ISO 8601; a API aceita de 30 segundos a 3600 horas e assume 15 minutos se omitida.
+      order-expiration: ${MERCADO_PAGO_ORDER_EXPIRATION:PT168H}
 
 # ── Perfil de teste ─────────────────────────────────────────────────────────--
 # Só o formato do log muda. Banco, schema e chaves vêm dos QuarkusTestResource; o Flyway migra o

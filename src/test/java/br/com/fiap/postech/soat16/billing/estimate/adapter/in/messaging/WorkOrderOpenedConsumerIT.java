@@ -2,6 +2,7 @@ package br.com.fiap.postech.soat16.billing.estimate.adapter.in.messaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -129,7 +130,10 @@ class WorkOrderOpenedConsumerIT {
         assertEquals(eventId.toString(), event.path("causationId").asText());
         assertEquals("Revisão inicial", event.path("data").path("services").get(0).path("name").asText());
         assertEquals("Filtro", event.path("data").path("parts").get(0).path("name").asText());
-        assertEquals(TRACEPARENT, message.messageAttributes().get("traceparent").stringValue());
+        // A resposta fica no trace recebido, como filha do span deste consumo.
+        String[] sent = message.messageAttributes().get("traceparent").stringValue().split("-");
+        assertEquals(TRACEPARENT.split("-")[1], sent[1]);
+        assertNotEquals(TRACEPARENT.split("-")[2], sent[2]);
     }
 
     @Test

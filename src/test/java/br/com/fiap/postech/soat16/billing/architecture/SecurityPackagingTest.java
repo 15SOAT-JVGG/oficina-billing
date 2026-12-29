@@ -70,6 +70,19 @@ class SecurityPackagingTest {
         }
     }
 
+    @Test
+    @DisplayName("o deploy não liga o gateway de pagamento falso")
+    void deployedImageUsesProductionBuildProfile() throws IOException {
+        assertTrue(Files.readString(PROJECT_ROOT.resolve("infra/docker/Dockerfile"))
+                .contains("ARG QUARKUS_BUILD_PROFILE=prod"));
+
+        List<String> offenders = new ArrayList<>(walk(PROJECT_ROOT.resolve(".github/workflows"), path -> true,
+                content -> content.contains("QUARKUS_BUILD_PROFILE")));
+        offenders.addAll(walk(PROJECT_ROOT.resolve("infra/scripts"), path -> true,
+                content -> content.contains("QUARKUS_BUILD_PROFILE")));
+        assertTrue(offenders.isEmpty(), () -> "Perfil de build alterado na entrega: " + offenders);
+    }
+
     // Diretórios ignorados são podados antes de entrar neles: target/ muda durante o próprio build
     // (o Surefire grava relatórios enquanto o teste roda) e um Files.walk plano falharia.
     private static List<String> walk(Path root, Predicate<Path> pathFilter, Predicate<String> contentFilter)

@@ -29,6 +29,8 @@
         <aws-sdk.version>2.29.29</aws-sdk.version>
         <json-schema-validator.version>1.5.9</json-schema-validator.version>
         <archunit.version>1.4.1</archunit.version>
+        <zxing.version>3.5.4</zxing.version>
+        <wiremock.version>3.13.2</wiremock.version>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <!-- Única supressão herdada do monólito: exceção de domínio herda quatro níveis do JDK. -->
@@ -156,7 +158,29 @@
             <version>${json-schema-validator.version}</version>
         </dependency>
 
+        <!-- Gateway de pagamento: cliente HTTP reativo da API de Orders e imagem do QR da cobrança. -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client-jackson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>${zxing.version}</version>
+        </dependency>
+
         <!-- Testes -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>${wiremock.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-junit5</artifactId>

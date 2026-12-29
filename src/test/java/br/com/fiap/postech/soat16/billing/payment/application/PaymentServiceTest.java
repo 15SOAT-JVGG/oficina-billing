@@ -70,7 +70,7 @@ class PaymentServiceTest {
     void delegatesPendingChargeQueries() {
         var charge = new PendingChargeCommand(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 "customer@example.invalid", UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("15.00"), "BRL",
-                OffsetDateTime.now(), UUID.randomUUID(), UUID.randomUUID(), "idempotency", "trace");
+                OffsetDateTime.now(), UUID.randomUUID(), UUID.randomUUID(), "idempotency", "trace", null);
         when(charges.leasePending(4)).thenReturn(Uni.createFrom().item(java.util.List.of(charge)));
         when(charges.findCustomerCharge(charge.workOrderId(), charge.customerId()))
                 .thenReturn(Uni.createFrom().item(charge));

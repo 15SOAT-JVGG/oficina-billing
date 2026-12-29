@@ -5,7 +5,7 @@ locals {
   event_subscriptions = merge(
     var.os_topic_arn == "" ? {} : { os = {
       arn    = var.os_topic_arn
-      filter = ["work-order.opened", "work-order.estimate-submission-requested"]
+      filter = ["work-order.opened"]
     } },
     var.execution_topic_arn == "" ? {} : { execution = {
       arn    = var.execution_topic_arn
