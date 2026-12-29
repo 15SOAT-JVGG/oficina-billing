@@ -17,6 +17,8 @@ for key in AWS_REGION POSTGRES_HOST POSTGRES_PORT POSTGRES_DB JWT_ISSUER ESTIMAT
   SMTP_FROM SMTP_HOST SMTP_PORT SMTP_SSL SMTP_MOCK MERCADO_PAGO_EXTERNAL_POS_ID; do
   write_config "$key" "${!key:-}"
 done
+# As filas e o tópico ficam na mesma região do cluster; sem isto o serviço procura em us-east-1.
+write_config APP_EVENTS_AWS_REGION "$AWS_REGION"
 write_config MERCADO_PAGO_ORDER_EXPIRATION "${MERCADO_PAGO_ORDER_EXPIRATION:-PT168H}"
 write_config POSTGRES_SSLMODE require
 write_config POSTGRES_TRUST_ALL true
